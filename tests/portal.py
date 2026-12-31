@@ -16,15 +16,15 @@ with sync_playwright() as pw:
         p.goto(url)
         p.wait_for_function("film.readyState>=1")
         assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        assert p.evaluate("film.duration===39 && film.videoWidth===1280 && film.videoHeight===720")
+        assert p.evaluate("film.duration===24 && film.videoWidth===1280 && film.videoHeight===720")
         p.screenshot(path=out/f'home-{width}.png')
         p.locator('#watch').click()
         p.wait_for_function("film.currentTime>.25 && !film.paused")
-        for start in (6,14,24,30,0):
+        for start in (4,10,16,20,0):
             p.locator(f'[data-t="{start}"]').click()
             p.wait_for_function("t=>film.currentTime>t+.25 && film.currentTime<t+3 && !film.paused && !film.seeking",arg=start)
             assert p.locator('.chapters .active').get_attribute('data-t')==str(start)
-            if start==30:p.screenshot(path=out/f'yard-{width}.png')
+            if start==20:p.screenshot(path=out/f'yard-{width}.png')
         assert p.locator('.files a').count()==3
         p.locator('.actions a').nth(0 if width>600 else 1).click()
         p.wait_for_selector('#loading',state='hidden')

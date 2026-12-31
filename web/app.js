@@ -2,6 +2,8 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const paths={
+ trade:'M3 9h18L12 3 3 9ZM4 21h16M6 18v-6m4 6v-6m4 6v-6m4 6v-6',day:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 0-10 0 5 5 0 0 0 10 0',
+ night:'M20.5 13A9 9 0 1 1 11 3.5a7.5 7.5 0 0 0 9.5 9.5Z',auto:'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',lab:'M9 3h6M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8',project:'M4 9l8-5 8 5-8 5zM4 13l8 5 8-5M4 17l8 5 8-5',
  anchor:'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6v13M8 11h8M3 14q0 6 9 7 9-1 9-7l-3 2M3 14l3 2',copy:'M9 9h12v12H9zM5 15H3V3h12v2',book:'M12 6Q8 3 3 4v15q5-1 9 2 4-3 9-2V4q-5-1-9 2v15',
  bolt:'M13 2 4 14h7l-1 8 10-13h-8z',wave:'M2 7q2.5 3 5 0t5 0t5 0t5 0 M2 12q2.5 3 5 0t5 0t5 0t5 0 M2 17q2.5 3 5 0t5 0t5 0t5 0',
@@ -17,7 +19,20 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const img=key=>'<img src="icons/'+key+'.png" alt="">'
 const fmt=n=>n.toLocaleString('zh-CN')
 const mainKey='foundrytide.v1',pref=mainKey+'.muted',activeKey='foundrytide.active'
-let id,backup,ops,sandbox=false,group=0
+let id,vault,ops,exchange,sandbox=false,group=0
+const prefs={light:'auto',eco:false,guide:true,ambience:24,sfx:75}
+const settings='foundrytide.display.2'
+try{
+  const old=JSON.parse(localStorage.getItem(settings))
+  if(old)for(const k of Object.keys(prefs)){
+    if(k==='light'){if(['auto','day','night'].includes(old.light))prefs.light=old.light}
+    else if(typeof prefs[k]==='boolean'){if(typeof old[k]==='boolean')prefs[k]=old[k]}
+    else if(Number.isInteger(old[k])&&old[k]>=0&&old[k]<=100)prefs[k]=old[k]
+  }
+}catch{}
+function persistPrefs(){
+  try{localStorage.setItem(settings,JSON.stringify(prefs))}catch{}
+}
 const families=[
  ['基础',['belt','miner','furnace','press','coil','assembler','splitter','hub','power']],
  ['材料',['miner','smelter','kiln','refinery','etcher','solar']],
@@ -29,7 +44,7 @@ const itemKey=k=>k==='motor'?'item-motor':k
 function selectSlot(isSandbox){
   sandbox=isSandbox
   id=sandbox?'foundrytide.empire.v2':mainKey
-  backup=id+'.backup'
+  vault=Vault.open({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},id)
   try{localStorage.setItem(activeKey,sandbox?'sandbox':'campaign')}catch{}
 }
 function fresh(){
@@ -62,7 +77,19 @@ try {world=new World(canvas)}catch(e){
 let state,tool='select',dir=0,sel=null,hover=null,speed=1,last=performance.now(),nextUI=0,hiddenAt=null,hiddenSave=null,toastTimer=0,silent=false
 let ctx=null,primed=false
 const ambience=new Audio('harbor.mp3')
-ambience.loop=true;ambience.volume=.24
+ambience.loop=true;ambience.volume=prefs.ambience/100
+function applyView(){
+  world.lightMode=prefs.light
+  world.eco=prefs.eco;world.resize()
+  $('light').innerHTML=icon(prefs.light)
+  $('light').title='照明 · '+({auto:'自动昼夜',day:'白天',night:'夜晚'})[prefs.light]
+}
+function changeLight(){
+  prefs.light={auto:'day',day:'night',night:'auto'}[prefs.light]
+  persistPrefs();applyView();toast($('light').title)
+}
+applyView()
+$('light').onclick=changeLight
 try{silent=localStorage.getItem(pref)==='1'}catch{}
 function audioState() {
   $('audio').innerHTML=icon(silent?'mute':'sound')
@@ -70,12 +97,12 @@ function audioState() {
   else ambience.pause()
 }
 function cue(type) {
-  if(!ctx||silent||ctx.state!=='running')return
+  if(!ctx||!prefs.sfx||silent||ctx.state!=='running')return
   const [freq,duration,vol]=({place:[510,.11,.085],remove:[225,.135,.083],claim:[1040,.22,.059],bad:[140,.14,.068],click:[670,.05,.034]})[type]||[710,.07,.05]
   const now=ctx.currentTime,osc=ctx.createOscillator(),a=ctx.createGain()
   osc.type='triangle';osc.frequency.setValueAtTime(freq,now)
   osc.frequency.exponentialRampToValueAtTime(freq*(type==='claim'?1.52:.45),now+duration)
-  a.gain.setValueAtTime(vol,now);a.gain.exponentialRampToValueAtTime(.00015,now+duration)
+  a.gain.setValueAtTime(vol*prefs.sfx/75,now);a.gain.exponentialRampToValueAtTime(.00015,now+duration)
   osc.connect(a).connect(ctx.destination);osc.start();osc.stop(now+duration+.01)
 }
 function unlock() {
@@ -87,15 +114,33 @@ function toast(msg,delay=2300){
   clearTimeout(toastTimer);$('message').textContent=msg;$('message').hidden=false
   toastTimer=setTimeout(()=>$('message').hidden=true,delay)
 }
-function save(){
-  try{
-    const old=localStorage.getItem(id)
-    const next=FT.encode(state)
-    if(old&&old!==next)localStorage.setItem(backup,old)
-    localStorage.setItem(id,next)
-    return true
-  }catch{toast('本地保存失败，请用菜单导出存档',5000);return false}
+function save(force=false){
+  let ok=false
+  try{ok=vault.save(FT.encode(state),force===true)}catch{}
+  $('saveAlert').hidden=ok
+  return ok
 }
+function recover(){
+  const corrupt=vault.issue==='corrupt'
+  const msg=corrupt?'主档和备份均无法读取，已打开临时工厂。原始存档保留，自动写入已停止。':
+    vault.issue==='stale'?'当前存档已被另一个窗口更新，已停止自动写入。可以导出本窗口的进度，或放弃这里的改动，读取本机最新快照。':
+    '本机存储不可用或空间不足，自动写入失败。请先导出工厂，再检查空间或浏览器权限。'
+  dialog('进度未保存','<p>'+msg+'</p><button id="keepText" class="action primary">导出当前工厂或导入备份</button>'+
+    (corrupt?'<button id="original" class="action">查看原始存档</button>':'')+
+    '<button id="reload" class="action">放弃本窗口更改，重新读取</button>'+
+    (corrupt?'<button id="discard" class="action danger">用当前工厂替换损坏存档</button>':''))
+  $('keepText').onclick=transfer
+  $('reload').onclick=()=>{selectSlot(sandbox);load();replace(state)}
+  if($('original'))$('original').onclick=()=>{
+    dialog('原始存档','<p>分别保留这两份文本，便于后续恢复。</p><textarea id="broken" readonly></textarea><textarea id="brokenBackup" readonly></textarea>')
+    $('broken').value=localStorage.getItem(id)||'';$('brokenBackup').value=localStorage.getItem(id+'.backup')||''
+  }
+  if($('discard'))$('discard').onclick=()=>{
+    dialog('覆盖不可读存档','<p>确认已另存原始文本。覆盖后将从当前工厂继续保存。</p><button id="force" class="action danger">确认覆盖</button>')
+    $('force').onclick=()=>{if(save(true))close();else recover()}
+  }
+}
+$('saveAlert').onclick=recover
 function offline(r) {
   if(r.seconds<12)return
   const n=Math.floor(r.seconds)
@@ -104,20 +149,16 @@ function offline(r) {
   toast('离线 '+elapsed+' · 出货 '+fmt(units)+' 件 · 收入 +'+fmt(r.coins),5800)
 }
 function load(){
-  let failed=false
-  for(const key of [id,backup]){
-    try {
-      const data=localStorage.getItem(key)
-      if(!data)continue
-      const r=FT.decode(data)
-      state=r.state
-      if(key===backup){localStorage.removeItem(id);toast('主存档异常，已恢复上一份备份',4700)}
-      else offline(r)
-      save();return
-    } catch{failed=true}
+  const result=vault.load(raw=>FT.decode(raw))
+  state=result?result.data.state:fresh()
+  if(result?.recovered)toast('主存档异常，已恢复上一份备份',4700)
+  else if(result){
+    const last=state.commerce.last
+    // A settlement inside the offline window belongs in the return notice.
+    const start=state.tick+(state.micros||0)/250000-result.data.seconds*4
+    if(last&&last.tick>start)toast(FT.trade(state).last.message,5400)
+    else offline(result.data)
   }
-  state=fresh()
-  if(failed)toast('没有可用的存档，已载入初始港区',4200)
   save()
 }
 function suspend(){
@@ -127,14 +168,38 @@ function suspend(){
 }
 function resume(){
   if(hiddenAt===null||document.hidden)return
+  if(vault.changed()&&!vault.issue){
+    hiddenAt=null;hiddenSave=null;selectSlot(sandbox);load();replace(state)
+    toast('已同步其他窗口保存的工厂');return
+  }
   const r=FT.decode(hiddenSave)
+  const settled=state.commerce.last?.id!==r.state.commerce.last?.id
   state=r.state;hiddenAt=null;hiddenSave=null
   last=performance.now();save();world.rebuild(state);offline(r);audioState();update()
+  if(settled)toast(FT.trade(state).last.message,5400)
 }
 function text(el,t){if($(el).textContent!==String(t))$(el).textContent=t}
 function title(o){return o.title}
 function currentHint(){return FT.order(state).hint}
 function arrow(d){return ['↘','↙','↖','↗'][(d+world.rot+4)%4]}
+const lessons=[
+ ['接通产线','点金色加号，补上断带','矿机采出铁矿，熔炉把两份铁矿加工为一块铁锭。传送带上的箭头应指向出货仓，进入仓库后才算交付。'],
+ ['改造设备','点金色标记，改造中间产线','回收旧带、安装熔炉与冲压机。拆除退回造价，机内货物也会清空。用追踪供料检查缺失的入口。'],
+ ['建立绕组线','沿下方传送带接出线圈','绕线机接收铁锭。点设备检查出口朝向，设备面对面会导致无法交接。'],
+ ['双线汇流','让齿轮和线圈进入同一台组装机','组装机每次消耗一枚齿轮与两卷线圈。两条输入线需要分别接到不同端口。'],
+ ['分路','从铁锭线引出分流支路','分流器从背面接收物料，在前方和两侧轮流出货。下游堵塞时，仍能出货的支路继续运行。'],
+ ['稳定供电','升级矿机、组装机和海上风机','目标是在任意连续 60 秒交付 12 枚核心。低潮发电减少，检查报告的最低供电，给生产线留足电力。']
+]
+function guide(){
+  const o=FT.order(state),l=lessons[state.stage]
+  if(!l){help();return}
+  dialog('值班手册 · '+l[0],'<h3>第 '+o.number+' 步，共 6 步</h3><p>'+l[2]+'</p><div class="row">'+img(itemKey(o.item))+'<span>'+o.desc+'</span></div>'+
+    '<button id="jumpAdvice" class="action primary">'+(o.ready?'领取奖励':o.hint?'定位下一处改造':'查看当前产线')+'</button><button id="tips" class="action">查看配方与操作</button>')
+  $('jumpAdvice').onclick=()=>{close();if(o.ready)claim();else if(o.hint)locate(o.hint);else home()}
+  $('tips').onclick=help
+}
+$('learn').onclick=guide
+$('dismissCoach').onclick=()=>{prefs.guide=false;persistPrefs();update()}
 function update(){
   const o=FT.order(state),h=o.hint,p=FT.power(state)
   text('coins',fmt(state.coins));text('supply',p.used+' / '+p.capacity);text('tide',p.tide);text('countdown',p.seconds+'s')
@@ -154,6 +219,13 @@ function update(){
     btn.dataset.label=caption
   }
   if(sel)inspect()
+  exchange?.refresh()
+  const l=lessons[state.stage]
+  $('coach').hidden=!l||!prefs.guide||!!sel||tool!=='select'||!!ops?.batch
+  if(!$('coach').hidden){
+    const caption=o.ready?'交付已达标，领取奖励':state.paused?'生产已暂停':o.hint?l[1]:state.stage===0?'铁锭入仓后计数，可用倍速加快交付':'产线已接通，等待交付达标'
+    text('learn',caption+'  ›')
+  }
 }
 const minNum=(a,b)=>Math.min(a,b)
 function playState(){
@@ -221,8 +293,9 @@ function inspect(reset=false){
       '<p>'+spec.desc+'</p><div class="row"><b id="status"></b><small id="detail"></small></div><div class="track"><div id="work"></div></div><div id="buffer"></div>'+
       '<div class="row">'+(canTurn?'<button class="action" id="spin">'+icon('turn')+'转向</button>':'')+'<button class="action primary" id="upgrade"></button></div>'+
       (['sender','receiver'].includes(m.type)?'<button class="action" id="channel"></button>':'')+
-      '<button class="action danger" id="scrap"></button>'
+      '<div class="row"><button class="action" id="trace">追踪供料</button><button class="action danger" id="scrap"></button></div>'
     el.querySelector('.dismiss').onclick=()=>mode('select')
+    $('trace').onclick=()=>ops.trace(FT.get(state,sel.x,sel.z))
     if($('channel'))$('channel').onclick=()=>ops.channels(FT.get(state,sel.x,sel.z))
     if($('spin'))$('spin').onclick=rotate
     $('upgrade').onclick=()=>edit(FT.upgrade(state,m.x,m.z),'upgrade',true)
@@ -236,7 +309,7 @@ function inspect(reset=false){
   const ports=FT.ports(state,m)
   text('buffer',m.type==='miner'?'开采 · '+FT.items[FT.output(m)].name:m.item?'当前物料 · '+FT.items[m.item].name:buf.length?buf.join('　'):m.type==='power'?'全厂共享 · 随潮位变化':'已连接 '+ports.inputs.length+' 个入口 · '+ports.outputs.length+' 个出口')
   $('upgrade').hidden=!cost;text('upgrade','升级 · '+cost)
-  text('scrap','拆除并回收 +'+FT.refund(m))
+  text('scrap','拆除 +'+FT.refund(m))
 }
 function tap(x,z){
   if(ops.batch){ops.tap(x,z);return}
@@ -280,7 +353,7 @@ function claim(){
   toast(res.message)
 }
 function dialog(title,html){
-  $('veil').classList.remove('wide');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
+  $('veil').classList.remove('wide','trading');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
   $('content').parentElement.scrollTop=0
 }
 function close(){$('veil').hidden=true}
@@ -329,16 +402,32 @@ function orderPage(){
   $('next').onclick=()=>{close();if(o.ready)claim();else if(o.hint)locate(o.hint);else if(o.project)ops.project(o.project)}
 }
 function help(){
-  dialog('操作与配方','<p>主线从第一单开始，工业沙盒载入已通关的群岛工厂。两者独立保存，图纸共用。点航图可到达各港区，工程提供生产线用料清单和批量施工。按研究条件完成交付以解锁新设备。用同一频道连接发运港与接收港。</p><p>点金色加号补上首条传送带。点订单标题可看改造顺序。建议路线以外的交付同样有效。</p><p>选择底栏设备后点地面建造，可连续放置。只有采矿机必须落在矿脉上，海面会自动铺设平台。点设备查看缺料、转向、升级或拆除。拆除全额退款，机内物料随之清空。</p><p>拖动平移，滚轮或双指缩放。R 旋转设备，Q 转镜头，空格暂停，Esc 取消。手机底栏可横滑。点击顶部数字查看供电和出货。</p><h3>设备与输送</h3>'+
+  dialog('操作与配方','<p>主线从第一单开始，工业沙盒载入已通关的群岛工厂。两者独立保存，图纸共用。港务商会可签押金委托，成功交货后赚取奖金和声望。点航图可到达各港区，工程提供生产线用料清单和批量施工。按研究条件完成交付以解锁新设备。用同一频道连接发运港与接收港。</p><p>点金色加号补上首条传送带。点订单标题可看改造顺序。建议路线以外的交付同样有效。</p><p>选择底栏设备后点地面建造，可连续放置。只有采矿机必须落在矿脉上，海面会自动铺设平台。点设备查看缺料、追踪供料、转向、升级或拆除。拆除全额退款，机内物料随之清空。</p><p>拖动平移，滚轮或双指缩放。B 打开港务商会，L 切换照明，R 旋转设备，Q 转镜头，空格暂停，Esc 取消。手机底栏可横滑。点击顶部数字查看供电和出货。</p><h3>设备与输送</h3>'+
    Object.keys(FT.types).map(k=>'<div class="row">'+img(k)+'<span><b>'+FT.types[k].name+'</b>　'+FT.types[k].desc+'</span></div>').join('')+
    '<p>箭头指向出口，加工设备从其余三面进料。出口相对时无法输送。配方不兼容会堵塞，拆除重铺可清空残留货物。供电不足时增建风机。离线按正常速度生产，最多 8 小时，暂停后离线也停产。</p>')
 }
+function preferences(){
+  const row=(k,name)=>'<label class="settingLine">'+name+'<input type="range" min="0" max="100" id="'+k+'" value="'+prefs[k]+'"><output id="'+k+'Vol">'+prefs[k]+'</output></label>'
+  dialog('视听与引导',row('ambience','环境音量')+row('sfx','操作音量')+
+    '<button id="switchLight" class="action">'+$('light').title+'</button>'+
+    '<button id="eco" class="action">节能画面 · '+(prefs.eco?'已开启':'已关闭')+'</button><p class="fine">节能会降低渲染分辨率和最高帧率，不改变生产速度。</p>'+
+    '<button id="tutorial" class="action">前六单新手提示 · '+(prefs.guide?'已开启':'已关闭')+'</button>'+
+    '<button id="guidePage" class="action">值班手册</button><button id="prefsBack" class="action primary">完成</button>')
+  for(const k of ['ambience','sfx'])$(''+k).oninput=e=>{
+    prefs[k]=+e.target.value;ambience.volume=prefs.ambience/100
+    text(k+'Vol',prefs[k]);persistPrefs()
+  }
+  $('switchLight').onclick=()=>{changeLight();text('switchLight',$('light').title)}
+  $('eco').onclick=()=>{prefs.eco=!prefs.eco;persistPrefs();applyView();preferences()}
+  $('tutorial').onclick=()=>{prefs.guide=!prefs.guide;persistPrefs();update();preferences()}
+  $('guidePage').onclick=guide;$('prefsBack').onclick=close
+}
 function menu(){
   dialog('港区管理 · '+(sandbox?'工业沙盒':'主线'),' <p>进度自动保存在本机。换设备前可复制存档文本。离线按 1× 生产，最多结算 8 小时。</p>'+
-    '<button id="save" class="action primary">立即保存</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.0.0　单机版</small>')
-  $('save').onclick=()=>{close();if(save())toast('已保存到本机')}
+    '<button id="save" class="action primary">立即保存</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.1.0　单机版</small>')
+  $('save').onclick=()=>{close();if(save())toast('已保存到本机');else recover()}
   $('toggle').onclick=()=>{$('audio').click();menu()}
-  $('manual').onclick=help
+  $('manual').onclick=help;$('prefs').onclick=preferences
   $('transfer').onclick=transfer
   $('new').onclick=()=>{
     dialog('重新开局','<p>将用初始工厂覆盖当前进度。需要保留现有工厂时，请先导出存档。</p><button class="action danger" id="reset">确认重新开局</button><button class="action" id="back">取消</button>')
@@ -362,7 +451,7 @@ function transfer(){
     try{
       const source=$('data').value.trim(),r=FT.decode(source)
       dialog('确认覆盖存档','<p>将恢复含 '+r.state.machines.length+' 台设备、资金 '+fmt(r.state.coins)+' 的港区并覆盖本机进度。</p><button id="accept" class="action primary">确认导入</button><button id="back" class="action">取消</button>')
-      $('accept').onclick=()=>{replace(FT.decode(source).state);toast('存档已导入')};$('back').onclick=menu
+      $('accept').onclick=()=>{replace(FT.decode(source).state);if(!vault.issue)toast('存档已导入');else recover()};$('back').onclick=menu
     }catch{text('err','校验失败。请检查存档版本及内容是否完整。当前进度未改变。')}
   }
 }
@@ -378,9 +467,10 @@ ops=Industry.install({world,dialog,close,notify:toast,mode,save,edit,inspect:cho
   refresh(){renderBuild();update()},
   commit(next){state=next;world.rebuild(state);save();cue('place');update()}
 })
+exchange=Exchange.install({dialog,close,save,update,toast,cue,get state(){return state}})
 renderBuild()
 $('slot').onclick=()=>{
-  if(!save())return
+  if(!save()){recover();return}
   selectSlot(!sandbox);load();replace(state)
   toast(sandbox?'工业沙盒 · 主线已单独保存':'主线 · 工业沙盒已单独保存')
 }
@@ -451,11 +541,18 @@ canvas.oncontextmenu=e=>{e.preventDefault();mode('select')}
 canvas.addEventListener('wheel',e=>{e.preventDefault();world.scale(Math.exp(-.0014*e.deltaY),e.clientX,e.clientY)},{passive:false})
 document.addEventListener('pointerdown',()=>{if(!primed||ctx?.state==='suspended')unlock()})
 document.addEventListener('click',e=>{if(e.target.closest('button')&&e.target.closest('button').id!=='audio')cue('click')})
+globalThis.ftBack=()=>{
+  if(!$('veil').hidden){close();return true}
+  if(sel||tool!=='select'||ops.batch){mode('select');return true}
+  return false
+}
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('veil').hidden)close();else mode('select');return}
+  if(e.key==='Escape'){globalThis.ftBack();return}
   if(!$('veil').hidden||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
   if(!primed)unlock()
   if(e.code==='Space'){e.preventDefault();togglePause()}
+  if(e.code==='KeyB')exchange.desk()
+  if(e.code==='KeyL')changeLight()
   if(e.code==='KeyQ')$('turn').click()
   if(e.code==='KeyR')rotate()
   if(e.key>='1'&&e.key<='9')mode(types[Number(e.key)-1])
@@ -472,10 +569,16 @@ last=performance.now()
 let prevPaint=-Infinity
 function frame(now){
   requestAnimationFrame(frame)
-  if(hiddenAt!==null||document.hidden||now-prevPaint<1000/(world.r.software?18:46))return
+  if(hiddenAt!==null||document.hidden||now-prevPaint<1000/(prefs.eco?(world.r.software?12:28):world.r.software?18:46))return
   prevPaint=now
   const dt=Math.max(0,(now-last)/1000);last=now
+  const contract=state.commerce.last?.id
   FT.advance(state,dt*speed)
+  if(contract!==state.commerce.last?.id){
+    const receipt=FT.trade(state).last
+    cue(receipt.status==='won'?'claim':'bad')
+    save();toast(receipt.message,4500);update()
+  }
   if(now>nextUI){sample();update();nextUI=now+160}
   const hint=ops.batch?null:currentHint()
   world.draw(state,Math.min(.15,dt)*speed,sel||hover,hint,!!ops.batch||tool!=='select')

@@ -18,7 +18,7 @@ CODE = int(manifest.attrib[android + "versionCode"])
 def check_versions():
     nums = [int(s) for s in VERSION.split(".")]
     assert len(nums) == 3 and all(0 <= n <= 65535 for n in nums)
-    assert CODE >= 2, "versionCode must upgrade public 1.0.0"
+    assert CODE >= 3, "versionCode must upgrade public 2.0.0"
     win = ROOT / "native/windows"
     assert 'version="' + VERSION + '.0"' in (win/"app.manifest").read_text()
     rc = (win/"app.rc").read_text()
@@ -56,6 +56,9 @@ def verify(archive, web):
             assert "uses-permission" not in info
             dex = z.read("classes.dex")
             assert dex.startswith(b"dex") and b"file:///android_asset/index.html" in dex
+            for token in (b"window.ftBack()", b"ft-pause", b"ft-resume", b"onBackPressed",
+                          b"registerOnBackInvokedCallback", b"moveTaskToBack"):
+                assert token in dex, f"Missing lifecycle hook: {token!r}"
             assert all(z.getinfo(p).compress_type == zipfile.ZIP_STORED
                        for p in names if p.lower().endswith((".mp3", ".ogg", ".wav", ".m4a", ".mp4")))
             assert {p[7:]: z.read(p) for p in names if p.startswith("assets/")} == files

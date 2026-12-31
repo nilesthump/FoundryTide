@@ -1,0 +1,127 @@
+'use strict'
+const test=require('node:test'),assert=require('node:assert/strict')
+const F=require('../web/sim.js'),D=require('../web/diagnose.js')
+require('../web/empire.js')
+const save=s=>F.encode(s,0)
+const empire=()=>F.decode(JSON.stringify(global.FTSeed),0).state
+const ok=r=>assert.ok(r.ok,r.message)
+function put(s,x,z,type='belt',dir=0){
+  ok(F.place(s,x,z,type,dir))
+  return F.get(s,x,z)
+}
+
+test('断带两侧各自报告断口，接通后给出完整路径，查看报告不修改模拟',()=>{
+  const s=F.create(),from=F.get(s,8,9),to=F.get(s,14,9)
+  const before=save(s),left=D.scan(s,from,'down'),right=D.scan(s,to)
+  assert.equal(save(s),before)
+  assert.ok(left.issues.some(n=>n.x===11&&n.warnings.includes('出口未连接')))
+  assert.ok(right.issues.some(n=>n.x===13&&n.warnings.includes('未接入上游')))
+  assert.equal(D.scan(s,{x:12,z:9}),null)
+  put(s,12,9)
+  const connected=D.scan(s,to)
+  assert.deepEqual(connected.nodes.map(n=>n.x),[14,13,12,11,10,9,8])
+  assert.deepEqual(D.path(connected,connected.nodes[6].key),connected.nodes)
+  assert.deepEqual(D.path(connected,-1),[])
+  assert.equal(connected.cycles,0)
+  assert.equal(connected.nodes[4].inputs[0].routed,true)
+  assert.equal(connected.nodes[6].product,'ore')
+  assert.equal(D.scan(s,from,'down').nodes.length,7)
+  assert.equal(right.nodes.length,2)
+})
+
+test('三种造船原料分支独立排查。发动机发运港解绑后指出缺料、断航端与频道，重连后恢复',()=>{
+  const s=empire(),yard=s.machines.find(m=>m.type==='shipyard'),before=save(s)
+  const report=D.scan(s,yard)
+  assert.equal(report.branches.length,3)
+  assert.equal(report.lanes,15)
+  assert.ok(report.nodes.length>200)
+  assert.equal(report.cycles,0)
+  assert.deepEqual(report.root.missing,[])
+  assert.equal(save(s),before)
+  const engine=report.branches.find(v=>v.goods.includes('engine'))
+  const source=D.scan(s,yard,'up',engine.key)
+  assert.ok(source.nodes.some(n=>n.type==='turbine'))
+  assert.ok(!source.nodes.some(n=>n.type==='lab'||n.type==='battery'))
+  const receiver=source.nodes.find(n=>n.type==='receiver')
+  const sender=source.nodes.find(n=>n.key===receiver.partner)
+  assert.equal(sender.type,'sender')
+  assert.ok(receiver.channel>0)
+  assert.equal(receiver.channel,sender.channel)
+  assert.deepEqual(D.path(source,sender.key).slice(-2),[receiver,sender])
+  assert.ok(D.scan(s,sender,'down').nodes.some(n=>n.type==='shipyard'))
+  ok(F.setChannel(s,sender.x,sender.z,0))
+  const broken=save(s),failure=D.scan(s,yard)
+  assert.deepEqual(failure.root.missing,['engine'])
+  assert.deepEqual(failure.branches.find(b=>b.key===engine.key).goods,[])
+  const fault=failure.issues.find(n=>n.key===receiver.key)
+  assert.equal(fault.partner,null)
+  assert.ok(fault.warnings.includes('频道 #'+receiver.channel+' 缺少发运港'))
+  assert.equal(save(s),broken)
+  ok(F.setChannel(s,sender.x,sender.z,receiver.channel))
+  assert.deepEqual(D.scan(s,yard),report)
+  assert.equal(save(s),before)
+})
+
+test('错误原料与暂时等料分开。低电力、暂停、满带积压在快照中区分',()=>{
+  const s=F.create(),press=put(s,3,4,'press')
+  put(s,3,2,'miner',1);put(s,3,3,'belt',1)
+  put(s,4,4,'hub')
+  F.advance(s,20)
+  const bad=D.scan(s,press)
+  assert.deepEqual(bad.root.reject,['ore'])
+  assert.deepEqual(bad.root.missing,['ingot'])
+  assert.ok(bad.issues.some(n=>n.warnings.includes('下游配方不匹配')))
+  for(const m of s.machines.filter(m=>m.type==='power'))ok(F.remove(s,m.x,m.z))
+  assert.equal(D.scan(s,press).power.ratio,0)
+  s.paused=true
+  assert.equal(D.scan(s,press).paused,true)
+  assert.deepEqual(D.scan(s,press).root.reject,['ore'])
+  const e=empire(),busy=D.scan(e,e.machines.find(m=>m.type==='shipyard'))
+  assert.ok(busy.issues.some(n=>n.pressure))
+  assert.ok(busy.root.inputs.every(i=>i.routed))
+})
+
+test('分流器可将矿石直接分给兼容的熔炉，不会误报相邻冲压机混入矿石',()=>{
+  const s=F.create()
+  put(s,3,2,'miner')
+  put(s,4,2,'splitter')
+  put(s,5,2,'furnace')
+  const press=put(s,4,3,'press')
+  const report=D.scan(s,press)
+  assert.deepEqual(report.root.missing,['ingot'])
+  assert.deepEqual(report.root.reject,[])
+  ok(F.remove(s,5,2))
+  assert.deepEqual(D.scan(s,press).root.reject,['ore'])
+})
+
+test('回路能停止，分流后再次合流不会误报环路',()=>{
+  const s=F.create(),ring=put(s,0,0)
+  put(s,1,0,'belt',1);put(s,1,1,'belt',2);put(s,0,1,'belt',3)
+  for(const dir of ['up','down']){
+    const scan=D.scan(s,ring,dir)
+    assert.equal(scan.cycles,1)
+    assert.equal(scan.nodes.length,4)
+    assert.equal(scan.issues.filter(n=>n.cycle).length,1)
+  }
+  const fork=put(s,24,5,'splitter')
+  put(s,25,5);put(s,26,5,'hub')
+  put(s,24,6);put(s,25,6);put(s,26,6,'belt',3)
+  assert.equal(D.scan(s,fork,'down').cycles,0)
+  assert.equal(D.scan(s,{x:26,z:5}).cycles,0)
+})
+
+test('16,384 格连续传送带的迭代遍历不越栈，最短路径可回溯至末格',()=>{
+  const s=F.create()
+  for(const m of [...s.machines])ok(F.remove(s,m.x,m.z))
+  const total=F.SIDE**2
+  s.coins=total*F.types.belt.cost
+  for(let z=0;z<F.SIDE;z++)for(let x=0;x<F.SIDE;x++){
+    const turn=z%2?x===0:x===F.SIDE-1
+    put(s,x,z,'belt',turn?1:z%2?2:0)
+  }
+  const before=save(s),report=D.scan(s,{x:0,z:0},'down')
+  assert.equal(report.cycles,0)
+  assert.equal(report.nodes.length,total)
+  assert.equal(D.path(report,report.nodes.at(-1).key).length,total)
+  assert.equal(save(s),before)
+})

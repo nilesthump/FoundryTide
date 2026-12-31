@@ -28,23 +28,67 @@ sequenceDiagram
   V->>S: 定期或切后台时保存
 ```
 
-## 从 1.0.0 覆盖升级
+## 从 1.0.0 或 2.0.0 覆盖升级
 
-Android 沿用包名 `io.github.nilesthump.foundrytide`、原签名证书和资产入口。2.0.0 的 versionCode 为 2，允许从版本码 1 覆盖安装。保留既有应用数据，卸载前请先导出存档。Windows 沿用原始文件路径、浏览器配置目录和页面地址。存档格式迁移在游戏逻辑层完成，两个宿主不解析或清空存档。
+Android 沿用包名 `io.github.nilesthump.foundrytide`、原签名证书和资产入口。2.1.0 的 versionCode 为 3，可从版本码 1 或 2 覆盖安装。保留既有应用数据，卸载前请先导出存档。Windows 沿用原始文件路径、浏览器配置目录和页面地址。存档格式迁移在游戏逻辑层完成，两个宿主不解析或清空存档。
 
-发布前在旧版留一份包含在途货物的存档，关闭应用，直接安装升级版。分别验证从旧版恢复的机器数量、库存、资金和订单，并在新版继续生产、重启后再次读取。Android 升级验证可用 `adb install -r dist/FoundryTide-2.0.0-Android.apk`，不应先卸载旧包。Windows 应在与旧版相同的浏览器环境内验证。
+发布前在旧版留一份包含在途货物的存档，关闭应用，直接安装升级版。分别验证从旧版恢复的机器数量、库存、资金和订单，并在新版继续生产、重启后再次读取。Android 升级验证可用 `adb install -r dist/FoundryTide-2.1.0-Android.apk`，不应先卸载旧包。Windows 应在与旧版相同的浏览器环境内验证。
+
+### 决策 N2 · Android 返回键
+
+Android 13 及以上接入系统返回回调，Android 8–12 走 Activity 的 `onBackPressed`。网页只处理一层操作，按顺序关闭弹窗、取消设备或蓝图工具。没有可关闭的界面时，宿主将任务移入后台并沿用暂停保存路径。等待网页答复时忽略重复回调。客户端没有添加面向任意页面的 JavaScript 原生对象。
+
+### 决策 N3 · Windows 资源升级
+
+先检查每个资源，在游戏目录下临时准备本次变更和对应旧文件。准备完成后逐个替换，最后切换入口。若某个文件发布失败，按相反顺序恢复已替换的旧文件并移除本轮新建的文件。回滚本身遇到文件占用等错误时，启动器保留 `.ft-stage-*` 下按原相对路径布局的备份，并在报错中列出目录。程序不会修改配置目录。此恢复逻辑覆盖已返回的文件系统错误，尚未覆盖突然断电或强制终止进程。
 
 ## 任务及验收条件
 
 | 编号 | 检查 | 自动化或手工判据 |
 | --- | --- | --- |
-| N-01 | Windows 更新释放 | Go 测试覆盖中文和空格路径、内容更新、同内容不重写及保留用户数据。 |
+| N-01 | Windows 更新释放 | Go 测试覆盖中文和空格路径、内容更新、同内容不重写、保留用户数据、准备阶段中断和入口替换失败时回退。 |
 | N-02 | Windows 发布包 | ZIP 完整。EXE 必须为 x64 PE32+ GUI、带资源区，版本资源、清单、说明文件和网页资产匹配。 |
 | N-03 | Android 发布包 | 检查 v2/v3 签名、渠道证书摘要、4 字节对齐、包名、版本码、版本名、权限、入口、DEX 以及网页资产逐字节一致。 |
 | N-04 | 两端实机 | 断网冷启动，接通生产线，导出再导入文本，切至后台后恢复，退出后重开。应能正常渲染、播放音效、读档、结算离线生产。 |
-| N-05 | Android 系统交互 | 横竖屏连续切换，检查刘海边距与键盘，切后台确认静音。旋转后不应重置产线。 |
+| N-05 | Android 系统交互 | 横竖屏连续切换，检查刘海边距与键盘，切后台确认静音。打开工具和弹窗，逐次用实体键或系统手势返回，依次检查关窗、取消工具和切后台。旋转后不应重置产线。 |
+| N-06 | 包内资源升级 | 使用旧 APK 与离线包的资源启动游戏，保留固定页面路径和独立浏览器配置，升级后重开，检查旧槽迁移、重启、返回键的网页回调和继续生产。 |
+| N-07 | Windows 启动器回归 | Windows 专项测试使用临时用户配置，启动器展开内嵌目录，故意改坏入口并重新启动，核对配置文件保留、参数和所有资源。可额外用已安装的 Edge 或 Chrome 在无头模式下检查初始订单。 |
 
-本机自动化覆盖 N-01 至 N-03。N-04、N-05 须在目标平台另行验证，构建成功和网页模拟无法代替设备验收。
+本机静态及构建自动化覆盖 N-01 至 N-03。另可用下述脚本复核 N-06。N-04、N-05 须在目标平台另行验证，构建成功和网页模拟无法代替设备验收。
+
+### 离线迁移复测
+
+从 [v1.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v1.0.0) 和 [v2.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.0.0) 的正式附件各取 Android APK 和 Web ZIP。保留原文件名，放在同一个本地目录。准备已通过发行包检查的新版目录、Python Playwright 和 Chromium。在仓库根目录执行下列命令，可用 `FT_CHROMIUM` 指向本地 Chromium 可执行文件。
+
+```bash
+python3 -B tests/release.py dist
+python3 native/upgrade.py "$HOME/FoundryTide-old" dist
+```
+
+脚本先核验四个旧包的固定 SHA-256。对每个来源分别运行三个独立进程，创建测试档、升级、再次重启。旧版先接通断带、暂停，v2 另在沙盒中保留 854 台工厂。新版对比完整迁移状态，检查界面返回和恢复生产。Android 分支解包 `assets/` 后在触屏尺寸 Chromium 下测试。Windows 嵌入资产由 PE 校验覆盖，另用独立 Web ZIP 复测桌面尺寸。四组均不访问真实玩家存档，不执行 Android 系统安装器或 Windows EXE。
+
+### Windows 临时配置复测
+
+在 Windows x64 安装 Go 1.22+，从仓库根目录在 PowerShell 执行以下命令。临时副本提供 Go 嵌入目录，原项目和已有游戏目录保持不变。第五项测试检查启动参数和嵌入资产。第六项使用实际的 Windows 浏览器，保留启动器的文件地址和独立配置参数，将窗口启动改成无头运行。若没有浏览器，可省略设置 FT_WINDOWS_BROWSER 的一行，此时该项显示为跳过。
+
+```powershell
+$work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+$oldFlag = $env:FT_WINDOWS_BROWSER
+Copy-Item native/windows $work -Recurse
+Copy-Item web (Join-Path $work web) -Recurse
+Push-Location $work
+try {
+    $env:FT_WINDOWS_BROWSER = '1'
+    go test -count=1 -timeout 3m -v .
+    if ($LASTEXITCODE -ne 0) { throw 'Windows host test failed' }
+} finally {
+    Pop-Location
+    $env:FT_WINDOWS_BROWSER = $oldFlag
+    Remove-Item -Recurse -Force $work
+}
+```
+
+浏览器进程仅使用临时配置，单次最多等待 40 秒，所有候选合计最多等待 90 秒。该项检查软件渲染与首页订单成功加载，实体窗口、硬件 GPU 与长时间操作需按 N-04 在目标设备上复核。
 
 ## Linux 构建
 
@@ -80,7 +124,7 @@ python3 -B tests/release.py dist
 
 默认输出目录为 `dist/`，也可设置 `FOUNDRY_DIST` 指向独立的空目录。每个版本使用专用目录，避免旧附件混入新发布。新版 Windows、Android、离线网页只有三个安装包，另附 `SHA256SUMS.txt`。网页包解压后从根目录的 `index.html` 进入。
 
-1. `tests/release.py --preflight` 检查游戏源目录，拒绝符号链接、敏感文件名、可识别的私钥头、PKCS12 标头、官网目录与演示视频。
+1. `tests/release.py --preflight` 检查游戏源目录，拒绝符号链接、敏感文件名、可识别的私钥头、PKCS12 标头、官网目录与演示视频，检查离线入口是否引用未入包资源、外部依赖、重复脚本或颠倒商会及仿真加载顺序。
 2. `tools/release.sh` 将游戏资源复制到临时工作目录，三个包共用这一份输入。生成三个安装包的 SHA-256 清单。
 3. `tests/release.py` 复用平台检查器，对照当前 `web/` 内容核验发行包。Web 和 APK 核对准确的文件清单，Windows 核验 PE 中的资源路径和内容。Android 额外核对首次公开发行的签名证书。只有通过检查的文件会移入输出目录。
 4. 公开附件仅包含三个包和摘要文本。单独运行 `python3 -B tests/release.py dist` 会拒绝输出目录任何额外文件。需要 Android SDK Build Tools 验证 APK，验收时无需访问签名私钥或口令。

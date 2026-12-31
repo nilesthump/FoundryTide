@@ -117,6 +117,74 @@ function apply(s,tiles){
   }
   return {...q,state:next,message:'建成 '+q.count+' 台设备 · 花费 '+q.cost}
 }
-globalThis.Plans={copy,layout,connect,quote,apply}
+// This is a layout exchange format, independent of either factory save slot.
+// Never retain arbitrary properties from a pasted JSON object in the notebook.
+const FORMAT='FoundryTide.plan',VERSION=1,LIMIT=20,TEXT_LIMIT=128*1024
+const fields=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
+  Object.keys(o).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(o,k))
+const bad=message=>({ok:false,message})
+function title(value){
+  if(typeof value!=='string'||/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ud800-\udfff\ufeff<>]/u.test(value))return null
+  const name=value.normalize('NFC').trim()
+  return name&&[...name].length<=24?name:null
+}
+function named(plan,value){
+  const name=title(value)
+  if(!name)return bad('名称应为 1 至 24 个字符，不能包含尖括号或控制符')
+  if(!extent(plan?.w)||!extent(plan?.h))return bad('图纸尺寸应在 1 至 32 格之间')
+  if(!Array.isArray(plan.tiles)||!plan.tiles.length||plan.tiles.length>plan.w*plan.h)return bad('图纸设备数量无效')
+  const used=new Set(),tiles=[]
+  for(const cell of plan.tiles){
+    if(!fields(cell,['type','x','z','dir']))return bad('图纸只能包含设备种类、坐标与朝向')
+    const {type,x,z,dir}=cell
+    if(typeof type!=='string'||!Object.prototype.hasOwnProperty.call(F.types,type))return bad('图纸包含未知设备')
+    if(!point(cell)||x<0||x>=plan.w||z<0||z>=plan.h||!facing(dir))return bad('图纸坐标或朝向无效')
+    const slot=key(x,z)
+    if(used.has(slot))return bad('图纸包含重复地块')
+    used.add(slot);tiles.push({type,x,z,dir})
+  }
+  return {ok:true,plan:{format:FORMAT,version:VERSION,name,w:plan.w,h:plan.h,tiles}}
+}
+function readRecord(plan){
+  if(!fields(plan,['format','version','name','w','h','tiles'])||plan.format!==FORMAT||plan.version!==VERSION)
+    return bad('需要 FoundryTide.plan 第 1 版图纸。请勿粘贴工厂存档。')
+  return named(plan,plan.name)
+}
+function decode(text){
+  if(typeof text!=='string'||!text.trim()||text.length>TEXT_LIMIT)return bad('请粘贴完整图纸，长度上限 131,072 个字符')
+  try{return readRecord(JSON.parse(text))}
+  catch{return bad('无法读取图纸，请检查复制内容是否完整')}
+}
+function encode(plan){
+  const result=readRecord(plan)
+  if(!result.ok)throw new Error(result.message)
+  return JSON.stringify(result.plan)
+}
+function restore(text){
+  let source
+  try{source=JSON.parse(text)}catch{return []}
+  if(!Array.isArray(source))return []
+  const saved=[]
+  for(const plan of source){
+    const legacy=fields(plan,['ok','w','h','tiles'])&&plan.ok===true
+    const result=legacy?named(plan,'图纸 '+(saved.length+1)):readRecord(plan)
+    if(result.ok)saved.push(result.plan)
+    if(saved.length>=LIMIT)break
+  }
+  return saved
+}
+function materials(s,plan){
+  const counts={},missing=new Set()
+  let cost=0,watts=0,turbines=0
+  for(const m of plan.tiles){
+    const type=m.type,spec=F.types[type]
+    counts[type]=(counts[type]||0)+1
+    cost+=spec.cost;watts+=spec.watts
+    if(type==='power')turbines++
+    if(!F.unlocked(s,type))missing.add(F.required(type).id)
+  }
+  return {counts,missing:[...missing],cost,watts,turbines}
+}
+globalThis.Plans={copy,layout,connect,quote,apply,named,encode,decode,restore,materials,LIMIT}
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.Plans
 })(globalThis.FT||(typeof require==='function'&&require('./sim.js')))

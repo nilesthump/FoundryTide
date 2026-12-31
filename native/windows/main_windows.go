@@ -17,7 +17,17 @@ var contents embed.FS
 var shellExecute = syscall.NewLazyDLL("shell32.dll").NewProc("ShellExecuteW")
 var messageBox = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
 
-func launch() error {
+func startDetached(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	_ = cmd.Process.Release()
+	return nil
+}
+
+// Keep the OS calls separate so the installer and the exact browser command
+// can be exercised in a temporary profile without opening a developer's desktop.
+func launch(start func(*exec.Cmd) error, fallback func(string) error) error {
 	local, err := os.UserCacheDir()
 	if err != nil {
 		return err
@@ -49,12 +59,15 @@ func launch() error {
 				"--user-data-dir="+filepath.Join(root, "profile", app.profile),
 				"--no-first-run", "--no-default-browser-check", "--disable-background-networking",
 				"--app="+winURL(index))
-			if cmd.Start() == nil {
-				_ = cmd.Process.Release()
+			if start(cmd) == nil {
 				return nil
 			}
 		}
 	}
+	return fallback(index)
+}
+
+func openDefault(index string) error {
 	// Use the Windows default HTML handler without invoking a command shell.
 	target, err := syscall.UTF16PtrFromString(index)
 	if err != nil {
@@ -68,7 +81,7 @@ func launch() error {
 }
 
 func main() {
-	if err := launch(); err != nil {
+	if err := launch(startDetached, openDefault); err != nil {
 		title, _ := syscall.UTF16PtrFromString("潮汐铸造 · Foundry Tide")
 		msg, _ := syscall.UTF16PtrFromString("启动失败。\n" + err.Error())
 		messageBox.Call(0, uintptr(unsafe.Pointer(msg)), uintptr(unsafe.Pointer(title)), 16)

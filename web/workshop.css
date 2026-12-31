@@ -1,0 +1,66 @@
+/* Workshop and diagnostic views use one tab stop per action, including on touch. */
+.diag,.drawings{--edge-line:1px solid #5b91a34d;--surface:#123b50}
+.diag .mini,.drawings .mini{min-height:38px;line-height:1.4;font-size:13px;white-space:normal}
+.diag .mini[aria-pressed="true"]{color:#103142;background:var(--teal)}
+.diag-buttons,.diag-page,.diag-title,.diag-head,.diag-totals,.diag-stock,.sheet-foot,.sheet-meta{display:flex;align-items:center;gap:8px}
+.diag-buttons,.diag-stock,.diag-totals,.sheet-meta{flex-wrap:wrap}
+.diag-buttons{margin-top:8px;font-size:13px}
+.diag-buttons button{padding:7px 12px}
+.diag-buttons #refreshTrace{margin-left:auto;color:var(--hi)}
+.diag-head,.diag-card,.sheet{background:var(--surface);border:var(--edge-line);border-radius:13px;padding:12px}
+.diag-head{margin-top:12px;gap:14px}
+.diag-head b,.sheet-meta b{color:var(--hi)}
+#content .diag-head img{width:46px;height:46px}
+.diag-totals{justify-content:space-between;font-size:13px;margin:8px 0 14px;color:#c7e2ea}
+.diag-fault,#planError{color:#ffb396}
+.diag-wait{color:#ffdd8d}
+.diag-stock:not(:empty){margin-top:6px;font-size:12px;color:#c6e2ed}
+.diag-stock span,.sheet-meta b{background:#0d2a3b;padding:4px 8px;border-radius:6px}
+#content .diag-note{margin:8px 0}
+.diag-list,.sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.diag-card{display:flex;flex-direction:column;align-items:stretch;padding:10px 13px}
+.diag-card.fault{border-color:#ef9f7b88}
+.diag-title{font-size:12px;color:#c2d9df}
+.diag-title b{font-size:14px;color:white}
+#content .diag-title small{margin-top:1px}
+.diag-title button{margin-left:auto;flex-shrink:0;color:var(--teal)}
+.diag-state{color:var(--teal);padding-top:7px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.diag-card .diag-buttons{margin-top:auto;padding-top:10px}
+.diag-card .diag-buttons button{flex:1}
+.diag-card.fault .diag-state{color:#ffb396}
+.diag-card.queue .diag-state{color:var(--hi)}
+.diag-page{justify-content:space-between;color:#cbe2e8;margin:9px 0}
+.sheet-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.sheet-tools .action{margin-top:3px;padding:11px 3px}
+.sheet-view{width:100%;justify-content:start;text-align:left;gap:13px;padding:4px 4px 9px;white-space:normal}
+.sheet-view b{display:block}
+.sheet-view b,#sheetDelete{overflow-wrap:anywhere}
+#content .sheet-view small{margin-top:3px}
+#content .sheet-view small:last-child{color:var(--teal)}
+.sheet-thumb{width:76px;height:64px;object-fit:contain;background:#0b2b3d;flex:none;border-radius:6px;padding:5px}
+.sheet-paper{display:flex;justify-content:center;align-items:center;border-radius:11px;background:#082534;border:var(--edge-line);padding:10px}
+#sheetCanvas{width:100%;height:clamp(180px,36vh,330px);object-fit:contain}
+.sheet-editor{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:20px}
+.sheet-foot{justify-content:space-between;padding-top:5px;font-size:13px}
+.sheet-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.sheet-parts span{display:flex;align-items:center;gap:6px;font-size:13px}
+#content .sheet-parts img{width:28px;height:28px}
+.sheet-meta{font-size:13px;margin:9px 0}
+.sheet-editor input{font:inherit;display:block;border:1px solid #417992;width:100%;margin-top:5px;border-radius:8px;background:#0d2838;color:#fff;padding:9px 12px;user-select:text;touch-action:manipulation}
+#planError:not(:empty){margin-top:8px;line-height:1.6}
+@media(max-width:650px){
+ .diag-list,.sheet-grid,.sheet-editor{grid-template-columns:minmax(0,1fr)}
+ .sheet-editor{gap:11px}
+ .diag .mini,.drawings .mini,.diag-totals{font-size:12px}
+ .diag-buttons{gap:5px}
+ .diag-buttons button{padding:6px 8px}
+ .diag-head{padding:10px;gap:8px;font-size:13px}
+ #content .diag-head img{width:34px;height:34px}
+ .diag-totals span{flex:1 0 40%}
+ #sheetCanvas{height:clamp(134px,24vh,214px)}
+}
+@media(max-height:450px) and (orientation:landscape){
+ #sheetCanvas{height:140px}
+ .diag-buttons button,.diag .mini,.drawings .mini{min-height:33px;font-size:12px}
+ .sheet-editor{gap:14px}
+}

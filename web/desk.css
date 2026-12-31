@@ -1,0 +1,152 @@
+/* Port authority. The current order remains available while a commission runs. */
+:root{--panel:#0a2639;--edge-line:#73adb743;--surface:#123b50}
+.block{background:linear-gradient(150deg,#13374a,#0a2538 77%);border-color:#79bfc74d;box-shadow:0 3px #061e2db8,0 7px 17px #02192936,inset 0 1px #ffffff0d}
+#veil{background:#021724ab}
+#light{color:var(--hi)}
+#manage button{background-color:#1a4154}
+#exchange{position:fixed;right:var(--edge);top:calc(var(--edge) + var(--head) + 14px);text-align:left;display:flex;justify-content:flex-start;gap:12px;padding:11px 14px;min-width:190px;border-color:#ffd48577}
+#exchange>i:first-child{border:1px solid #ffcc6633;color:var(--hi);background:#ffbf5512;padding:7px;border-radius:10px}
+#exchange>span{flex:1;line-height:1.35}
+#exchange>i:last-child{color:var(--muted)}
+#exchange b,#exchange small{display:block}
+#exchange b{font-size:15px;letter-spacing:.03em}
+#exchange small{font-size:11px;font-weight:550;margin-top:2px}
+#exchange:hover{border-color:var(--hi);background:#15384b}
+#exchange.running b{color:var(--teal)}
+#exchange.urgent b{color:#ffa48d}
+#exchange.urgent{border-color:#ff916a}
+.strip{display:block;height:4px;border-radius:3px;overflow:hidden;background:#315569;margin-top:6px}
+.strip i{display:block;background:var(--hi);height:100%;transition:width .23s}
+.running .strip i,.manifestLine .strip i{background:var(--teal)}
+#saveAlert{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--edge) + var(--head) + 6px);padding:9px 14px;font-size:13px;color:#fff;background:#a84328;z-index:7}
+#coach{display:flex;align-items:center;border-radius:12px;color:#ffdb9b;font-size:13px;padding:3px;max-width:100%}
+#coach button{min-height:32px}
+#learn{padding:4px 5px 4px 12px;white-space:normal;line-height:1.35}
+#coach svg{width:17px;height:17px}
+#dismissCoach{color:var(--muted);width:32px;flex-shrink:0}
+#inspector #trace{color:var(--teal)}
+#inspector #scrap{white-space:normal}
+#veil .settingLine{display:flex;gap:10px;align-items:center;padding:10px 0;white-space:nowrap}
+.settingLine input{touch-action:pan-x;accent-color:var(--teal);flex:1;min-width:60px}
+.settingLine output{width:30px;text-align:right;color:var(--teal)}
+#content .fine{font-size:12px;color:#b4cdd4;line-height:1.7;margin-bottom:0}
+#veil.trading article{width:min(880px,95vw)}
+.tradeTop,.deskNav,.tradeLine,.manifestLine,.conclusion,.freight,.bounty{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.tradeTop{margin-top:3px;padding:12px 18px;background:linear-gradient(120deg,#216361ab,#16435a 86%);border-radius:12px;border:1px solid #6bcab949}
+.tradeTop>div{display:flex;flex-direction:column;gap:3px}
+#content .tradeTop small,#content .deskNav small,#content .bounty small{margin:0;color:#b7d2dc}
+.tradeTop strong{letter-spacing:.02em;font-size:17px}
+.tradeTop>div:last-child strong{color:var(--hi)}
+.deskNav{margin:14px 0;font-size:15px}
+.deskNav .mini{font-size:13px;color:var(--teal);min-height:38px;padding:4px 12px}
+#quotes,.policyDeck{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.policyDeck{margin-top:16px}
+.offer,.consignment{--tone:var(--teal);border:1px solid #3b6473;border-radius:13px;padding:15px;background:#13374b;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.offer{border-top:3px solid var(--tone);background:linear-gradient(130deg,#1a4558,#102e40)}
+.offer .deskNav,.consignment .deskNav{margin:0 0 12px;line-height:1.3}
+.offer .deskNav b{color:var(--tone);font-size:13px;font-weight:750;letter-spacing:.09em}
+.offer>strong{font-size:17px;letter-spacing:.02em}
+.tone1{--tone:#ffab8b}
+.tone2{--tone:#ffce70}
+.freight{justify-content:flex-start;color:#ebf8f8;gap:10px;font-size:14px;font-weight:600}
+.freights{flex:1;padding:10px 0 13px}
+#content .freight img{height:39px;width:39px;filter:drop-shadow(0 2px 2px #06182280)}
+.tradeLine{font-size:13px;color:#bed4de;border-top:1px solid #ffffff15;padding:5px 0}
+.tradeLine b{font-size:14px;color:#fffcf5}
+.estimate{padding-top:10px;color:#ffbb9a;line-height:1.5;font-size:12px}
+.estimate.enough{color:var(--teal)}
+.policyDeck .offer p{flex:1}
+.policyDeck .estimate{color:var(--hi)}
+.bounty{background:#0b273a;border-radius:10px;padding:9px 10px;margin-top:5px;flex-wrap:wrap}
+.bounty strong{font-size:20px;color:var(--hi);margin-right:auto}
+.bounty b{font-size:12px;color:var(--teal)}
+#content .bounty small{width:100%;font-size:11px}
+.conclusion{margin-top:14px;justify-content:start;flex-wrap:wrap;background:#0a202e;padding:10px 13px;border-radius:10px}
+.conclusion strong{color:#ffb9a6}
+.conclusion.paid strong{color:var(--teal)}
+.conclusion span{margin-left:auto;font-size:13px}
+#offerCheck{color:var(--hi);margin:5px 0}
+#remaining{font-size:22px;color:var(--hi)}
+.manifestLine{padding:9px 0}
+.manifestLine .strip{flex:1;height:7px;margin:0 12px}
+.billTerms{margin:12px 0 0}
+#content .billTerms .bounty small{width:auto}
+#content .billTerms+p{margin-bottom:0}
+#veil article>.row{padding-bottom:4px}
+@media(max-width:1050px){
+ #exchange{min-width:162px;padding:8px 11px;gap:9px}
+ #exchange b{font-size:14px}
+ #exchange>i:first-child{padding:4px}
+ .brand small{font-size:10px}
+ .stats span{font-size:14px;padding:0 9px}
+}
+@media(max-width:920px){
+ .stats span{padding:0 7px;font-size:13px}
+ .stats small{display:none}
+ .offer,.consignment{padding:12px}
+ #quotes,.policyDeck{gap:8px}
+}
+@media(max-width:780px){
+ #quotes,.policyDeck{grid-template-columns:1fr}
+ .offer{display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:10px;row-gap:3px}
+ .offer .deskNav,.offer>strong,.offer>p,.policyDeck .estimate{grid-column:1/-1;margin:0}
+ .offer>strong{font-size:16px}
+ .freights{grid-row:3/6;grid-column:1;padding:0}
+ #content .freight img{height:28px;width:28px}
+ .freight,.offer .tradeLine{font-size:12px;gap:5px}
+ .tradeLine{padding:3px 0}
+ .offer .bounty{grid-column:1;grid-row:6;gap:5px;padding:5px 8px}
+ .offer .bounty strong{font-size:16px}
+ #content .offer .bounty small{display:none}
+ #quotes .offer .action{grid-row:6;grid-column:2;margin-top:5px}
+ .policyDeck .action,.offer .estimate{grid-column:1/-1;margin:3px 0 0;padding-top:4px}
+ .policyDeck .action{padding:10px}
+ .tradeTop{padding:9px 10px}
+ .tradeTop strong{font-size:14px}
+ .deskNav{margin:10px 0;font-size:14px}
+ #light{display:none}
+ #coach{font-size:12px}
+}
+@media(max-width:560px) and (orientation:portrait){
+ #exchange{left:var(--edge);right:auto;top:207px;min-width:0;min-height:44px;padding:5px 9px;gap:6px}
+ #exchange>i:last-child,.strip#unused{display:none}
+ #exchange small{font-size:10px}
+ #exchange b{font-size:13px}
+ #exchange .strip{height:3px;margin-top:3px}
+ #saveAlert{top:264px}
+ #coach{max-width:90vw}
+ .tradeTop{gap:4px}
+ #content .tradeTop small{font-size:11px}
+ #content .tradeTop strong{font-size:13px}
+ #content .offer .bounty b{font-size:11px}
+ #content .offer>strong{font-size:15px}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #exchange{min-width:0;right:calc(var(--edge) + 50px);top:calc(var(--edge) + var(--head) + 8px);padding:5px 8px;gap:6px}
+ #exchange>i{display:none}
+ #exchange .strip{display:none}
+ #exchange b{font-size:12px}
+ #exchange small{font-size:10px}
+ #coach{position:fixed;right:0;bottom:calc(var(--dock) + 4px);font-size:11px;max-width:23vw}
+ #coach button{min-height:25px}
+ #learn{padding:2px 4px}
+ #dismissCoach{width:22px}
+ #quotes,.policyDeck{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .offer{display:flex;align-items:stretch}
+ .freights{padding:6px 0}
+ .tradeTop{padding:7px 12px}
+ .tradeTop strong{font-size:13px}
+ #content .tradeTop small{font-size:11px}
+ #veil.trading article{max-height:96vh}
+}
+@media(max-height:650px) and (orientation:portrait){#coach{display:none}#exchange{top:201px}.side button{width:31px}}
+@media(max-width:365px){#exchange>i:first-child{display:none}.side button{width:32px}.tradeTop{padding:8px 5px}#content .tradeTop strong{font-size:11px}}
+@media(max-width:420px){.offer .bounty{padding:4px}.offer .bounty b{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#pin,.sea-link{animation:none}*{transition:none!important}}
+/* Show the last invoice above the long stack of bids on a phone. */
+@media(max-width:780px) and (orientation:portrait){
+ #veil.trading #content{display:flex;flex-direction:column}
+ #veil.trading #content>.tradeTop{order:-2}
+ #veil.trading #content>.conclusion{order:-1;font-size:12px;margin-top:7px}
+ #veil.trading #content>.conclusion span{margin-left:0}
+}

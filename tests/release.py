@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from html.parser import HTMLParser
 import importlib.util
 import os
 from pathlib import Path, PurePosixPath
 import re
+from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +41,33 @@ def safe_asset(name: str, data: bytes) -> None:
     assert b"site/gameplay.mp4" not in data and b"sites/gameplay.mp4" not in data, name
 
 
+class Entrypoint(HTMLParser):
+    """Check the resources of the actual staged entrypoint, including offline builds."""
+    def __init__(self, files):
+        super().__init__()
+        self.files = files
+        self.scripts = []
+        self.feed(files['index.html'].decode('utf-8'))
+        self.close()
+        for dependency, user in (('catalog.js', 'sim.js'), ('commerce.js', 'sim.js'),
+                                 ('sim.js', 'app.js'), ('world.js', 'app.js')):
+            assert dependency in self.scripts and user in self.scripts, f"Missing {dependency} or {user}"
+            assert self.scripts.index(dependency) < self.scripts.index(user), f"Load {dependency} before {user}"
+
+    def handle_starttag(self, tag, attrs):
+        assert tag != 'base', 'Offline client must use the installation path'
+        for key, value in attrs:
+            if key not in ('src', 'href', 'poster') or not value or value.startswith('#'):
+                continue
+            parsed = urlsplit(value)
+            assert not (parsed.scheme or parsed.netloc), f"External dependency: {value}"
+            path = PurePosixPath(unquote(parsed.path)).as_posix()
+            assert self.files.get(path), f"Missing or empty asset: {path}"
+            if tag == 'script':
+                assert path not in self.scripts, f"Duplicate script: {path}"
+                self.scripts.append(path)
+
+
 def inventory(web: Path) -> dict[str, bytes]:
     assert web.is_dir() and not web.is_symlink(), web
     files = {}
@@ -51,6 +80,7 @@ def inventory(web: Path) -> dict[str, bytes]:
             files[name] = data
     assert files.get("index.html"), "web/index.html missing or empty"
     assert len({n.casefold() for n in files}) == len(files), "Windows asset path collision"
+    Entrypoint(files)
     return files
 
 

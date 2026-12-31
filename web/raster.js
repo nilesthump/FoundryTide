@@ -86,6 +86,10 @@ class TideRaster {
     const project=(x,z,y=-.42)=>new V(x,y,z).applyMatrix4(matrix)
     const sea=scene.children.find(o=>o.material?.isShaderMaterial)
     paintSea(ctx,w,h,sea.material.uniforms.clock.value,project)
+    const night=this.night||0,lights=this.lights
+    if(night>.001){
+      ctx.fillStyle='rgba(4,13,47,'+(.66*night)+')';ctx.fillRect(0,0,w,h)
+    }
     if(scene.children.some(o=>o.isGridHelper&&o.visible)){
       ctx.strokeStyle='#e0ffff55';ctx.lineWidth=1;ctx.beginPath()
       for(let i=0;i<=FT.SIDE;i++)for(let f=0;f<2;f++){
@@ -112,10 +116,27 @@ class TideRaster {
       const u=Math.round(m[0]*x+m[4]*y+m[8]*z+m[12]),v=Math.round(m[1]*x+m[5]*y+m[9]*z+m[13])
       if(u<0||v<0||u>=N||v>=N)continue
       const d=m[2]*x+m[6]*y+m[10]*z+m[14]
-      const underwater=a[1]*x+a[5]*y+a[9]*z+a[13]<-.42
+      const height=a[1]*x+a[5]*y+a[9]*z+a[13],underwater=height<-.42
       const j=i*4
       if(underwater){rgb[j]*=.45;rgb[j+1]=rgb[j+1]*.5+65;rgb[j+2]=rgb[j+2]*.5+87}
       else if(d>this.shadows[v*N+u]+.0011){rgb[j]*=.72;rgb[j+1]*=.75;rgb[j+2]*=.8}
+      if(night>.001&&lights){
+        const wx=a[0]*x+a[4]*y+a[8]*z+a[12]+.409,wz=a[2]*x+a[6]*y+a[10]*z+a[14]+.407
+        const u=Math.floor(wx),v=Math.floor(wz),dy2=(height-.645)**2
+        let amber=0,cyan=0
+        for(let l=v;l<=v+1;l++)for(let k=u;k<=u+1;k++){
+          if(k<0||l<0||k>=128||l>=128)continue
+          const offset=(k+128*l)*4
+          if(!lights[offset]&&!lights[offset+1])continue
+          const sq=(wx-k)**2+(wz-l)**2+dy2,falloff=max(0,1-.68*sq)
+          const glow=falloff*falloff/(.48+sq)
+          if(lights[offset])amber+=glow
+          else cyan+=glow
+        }
+        rgb[j]=rgb[j]*(1-.58*night)+night*(amber*105+cyan*9)
+        rgb[j+1]=rgb[j+1]*(1-.39*night)+night*(amber*59+cyan*88)
+        rgb[j+2]=rgb[j+2]*(1-.18*night)+night*(amber*13+cyan*103)
+      }
     }
     ctx.putImageData(frame,0,0)
   }

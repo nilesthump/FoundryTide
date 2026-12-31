@@ -41,10 +41,10 @@ function lights(scene,shadow) {
 }
 // Shallow coastal water. glints follow two wave trains at different angles.
 function water(){
-  const m=new T.ShaderMaterial({uniforms:{clock:{value:0}},vertexShader:
+  const m=new T.ShaderMaterial({uniforms:{clock:{value:0},night:{value:0}},vertexShader:
     'varying vec2 p; void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader:`
-    varying vec2 p; uniform float clock;
+    varying vec2 p; uniform float clock; uniform float night;
     float hash(vec2 p){return fract(sin(dot(p,vec2(41.7,289.1)))*43758.54);}
     void main(){
       float t=clock*.54;
@@ -62,6 +62,7 @@ function water(){
       float g=1.-smoothstep(.021,.058,a+pow(abs(uv.x)*2.8,4.));
       c+=g*vec3(.43,.48,.46)*smoothstep(.18,.92,sin(53.*n+t*2.2));
       c+=vec3(.26,.22,.18)*(1.-smoothstep(.015,.064,abs(coast-.22-.065*h)));
+      c=mix(c,c*vec3(.24,.35,.51)+vec3(.014,.017,.046)+g*vec3(.048,.15,.20),night);
       gl_FragColor=vec4(c,1.);
     }`})
   const mesh=new T.Mesh(new T.PlaneGeometry(440,440),m)
@@ -164,12 +165,13 @@ class World {
     this.grid.material.transparent=true;this.grid.material.opacity=.28;this.grid.material.depthWrite=false
     this.mark=reticle();this.hint=reticle();this.mark.visible=this.hint.visible=false
     this.scene.add(this.base,this.factory,this.cargo,this.sea,this.coast,this.mark,this.hint,this.grid)
+    this.lighting=globalThis.Shift?.setup(this)
     this.time=0;this.rot=0;this.angle=.364
     this.zoom=1;this.resize()
   }
   resize() {
     const w=innerWidth,h=innerHeight
-    this.r.setPixelRatio(min(devicePixelRatio||1,w>980?1.6:1.85))
+    this.r.setPixelRatio(min(devicePixelRatio||1,w>980?1.6:1.85)*(this.eco?.72:1))
     this.r.setSize(w,h,false)
     this.span=max(9.8,11.8*h/w)
     if(h<540&&w>h)this.span=10.6
@@ -247,6 +249,7 @@ class World {
   rebuild(s){
     this.factory.clear();this.cargo.clear();this.base.clear()
     this.state=s
+    this.lighting?.rebuild(s)
     this.tiles ||= new Map()
     const previous=this.pad
     // Cell and chunk keys are independent of the previous 24-cell world.
@@ -363,12 +366,30 @@ class World {
         })
         obj.add(plate)
       }
+      const kind=globalThis.Shift?.lampKind(m)
+      if(kind){
+        const mast=asset('fitting',b=>{
+          b.box(0,.055,0,.1,.11,.1,dark,.01)
+          b.box(0,.314,0,.036,.548,.036,steel)
+          b.box(0,.592,0,.084,.055,.084,dark,.009)
+          b.box(0,.71,0,.102,.029,.102,steel,.006)
+        })
+        const bulb=asset('beacon'+kind,b=>b.box(0,.657,0,.084,.095,.084,kind===1?0xfff2ad:0x67f9ff,.012))
+        // Unlit housing inserts are opaque geometry (one cached material).
+        if(!bulb.material.isMeshBasicMaterial){
+          const beacon=assets.get('beacon'+kind)
+          beacon.material=bulb.material=new T.MeshBasicMaterial({vertexColors:true})
+        }
+        mast.add(bulb);mast.position.set(m.x-.409,0,m.z-.407)
+        this.base.add(mast)
+      }
       return {m,obj}
     })
     this.scene.updateMatrixWorld()
   }
   draw(s,dt,selected,hint,grid) {
     const t=this.time+=s.paused?0:dt
+    this.lighting?.apply(s)
     this.sea.material.uniforms.clock.value=t
     this.stream(s)
     Coast.animate(this.coast,t)

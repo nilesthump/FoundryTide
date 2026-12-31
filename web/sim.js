@@ -1,7 +1,7 @@
 // Foundry Tide • headless single-player simulation. No timers, DOM or I/O.
 ;(function (root) {
   'use strict'
-  const VERSION = 2, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
+  const VERSION = 3, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
   const catalog = root.FTCatalog || (typeof require==='function' && require('./catalog.js'))
   if(!catalog)throw new Error('请在 sim.js 之前加载 catalog.js')
   const {regions,tech,projects,chapters}=catalog
@@ -413,11 +413,15 @@
     const micros=s.micros+Math.round(Math.min(MAX_IDLE,seconds)*1e6)
     const steps=Math.floor(micros/STEP)
     s.micros=micros%STEP
+    // Active contracts need their exact settlement tick. Start the cycle cache
+    // only after settlement to avoid multiplying a once-only deposit or bonus.
+    let watch=s.commerce.active?guild.watch(s):null
+    if(watch&&watch(steps?STEP-1:s.micros))watch=null
     if(!steps) return
     const cache=topology(s)
     let seen=steps>=1280?new Map():null
     for(let i=0;i<steps;i++) {
-      if(seen&&i%320===0&&cache.active.length) {
+      if(seen&&!watch&&i%320===0&&cache.active.length) {
         const skipped=skipCycles(s,seen,i,steps)
         if(skipped) {
           i+=skipped
@@ -438,6 +442,7 @@
         if(expired) s.recent.splice(0,expired)
         s.best=Math.max(s.best,s.recent.length)
       }
+      if(watch&&watch(i+1<steps?STEP-1:s.micros))watch=null
     }
   }
   // Guide routes are suggestions: orders read actual shipments, never blueprints.
@@ -535,7 +540,7 @@
     return yes('订单完成，获得 '+o.reward+' 资金')
   }
   function create() {
-    const s={machines:[],coins:1000,stage:0,totals:count(),tick:0,micros:0,work:0,paused:false,base:0,recent:[],best:0,tech:[]}
+    const s={machines:[],coins:1000,stage:0,totals:count(),tick:0,micros:0,work:0,paused:false,base:0,recent:[],best:0,tech:[],commerce:guild.init()}
     for(const {x,z,type,dir} of initial) place(s,x,z,type,dir)
     advance(s,16)
     s.tick=0
@@ -606,7 +611,12 @@
   const numeric=n=>inRange(n,Number.MAX_SAFE_INTEGER-1e12)
   const modelKeys='type x z dir level item from progress age buffer accept send channel'.split(' ')
   const factoryKeys='machines coins stage totals tick micros work paused base recent best tech'.split(' ')
+  const currentKeys=[...factoryKeys,'commerce']
   const itemKeys=Object.keys(items)
+  const createGuild=root.FTCommerce||(typeof require==='function'&&require('./commerce.js'))
+  if(!createGuild)throw new Error('请在 sim.js 之前加载 commerce.js')
+  const guild=createGuild({items,regions,STEP,check,numeric,exactKeys})
+  const {trade,sign,abandon,policy}=guild
   function exactKeys(obj,keys) {
     return obj!==null&&typeof obj==='object'&&!Array.isArray(obj)&&
       Object.keys(obj).length===keys.length&&keys.every(key=>own(obj,key))
@@ -627,8 +637,8 @@
     s.tech=[]
     return s
   }
-  function unpack(s) {
-    check(exactKeys(s,factoryKeys)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
+  function unpack(s,v) {
+    check(exactKeys(s,v===2?factoryKeys:currentKeys)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
     if(!Array.isArray(s.machines[0]))return s
     s.machines=s.machines.map(record=>{
       check(Array.isArray(record)&&record.length===12)
@@ -641,11 +651,12 @@
     return s
   }
   function validate(s) {
-    check(exactKeys(s,factoryKeys)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
+    check(exactKeys(s,currentKeys)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
     check(numeric(s.coins)&&numeric(s.tick)&&inRange(s.micros,STEP-1)&&inRange(s.work,SCALE-1))
     check(typeof s.paused==='boolean'&&numeric(s.stage))
     check(exactKeys(s.totals,itemKeys)&&itemKeys.every(key=>numeric(s.totals[key])))
     check(inRange(s.base,s.totals[contract(s.stage).item]))
+    guild.validate(s)
     check(Array.isArray(s.tech)&&s.tech.length<=tech.length&&new Set(s.tech).size===s.tech.length)
     for(const id of s.tech) {
       const t=techById.get(id)
@@ -683,8 +694,9 @@
     check(typeof json==='string'&&json.length<16*1024*1024)
     let data
     try { data=JSON.parse(json) } catch { check(false) }
-    check(exactKeys(data,['version','at','state'])&&(data.version===1||data.version===VERSION)&&numeric(data.at)&&numeric(nowMs))
-    const state=data.version===1?migrate(data.state):unpack(data.state)
+    check(exactKeys(data,['version','at','state'])&&[1,2,VERSION].includes(data.version)&&numeric(data.at)&&numeric(nowMs))
+    const state=data.version===1?migrate(data.state):unpack(data.state,data.version)
+    if(data.version<3)state.commerce=guild.init()
     validate(state)
     const seconds=state.paused?0:Math.max(0,Math.min(MAX_IDLE,(nowMs-data.at)/1000))
     const before={...state.totals},wallet=state.coins
@@ -695,7 +707,7 @@
   }
   const FT={VERSION,SIDE,MAX_IDLE,D,types,items,deposits,orders,create,get,ports,exitDir,canPlace,place,remove,
     rotate,upgrade,upgradeCost,refund,demand,cycle,power,working,status,progress,advance,order,claim,encode,decode,
-    regions,resource,output,tech,research,canResearch,required,unlocked,projects,quote,construct,routes,setChannel,chapters}
+    regions,resource,output,tech,research,canResearch,required,unlocked,projects,quote,construct,routes,setChannel,chapters,trade,sign,abandon,policy}
   root.FT=FT
   if(typeof module!=='undefined'&&module.exports) module.exports=FT
 })(globalThis)

@@ -49,3 +49,65 @@ func TestWinURL(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
+
+func TestRejectedUpdateKeepsPreviousInstallation(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "web")
+	before := fstest.MapFS{
+		"index.html": {Data: []byte("old entry")},
+		"app.js":     {Data: []byte("old code")},
+	}
+	if err := install(before, dir); err != nil {
+		t.Fatal(err)
+	}
+	after := fstest.MapFS{
+		"index.html": {Data: []byte("new entry")},
+		"app.js":     {Data: []byte("new code")},
+		"z.js":       {Data: []byte("new dependency")},
+	}
+	calls := 0
+	err := stageInstall(after, dir, func(src, dst string) error {
+		calls++
+		if filepath.Base(dst) == "index.html" {
+			return os.ErrPermission
+		}
+		return os.Rename(src, dst)
+	})
+	if err == nil || calls != 3 {
+		t.Fatalf("commit did not fail last: %v after %d", err, calls)
+	}
+	for name, old := range before {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || string(data) != string(old.Data) {
+			t.Fatalf("restored %s = %q, %v", name, data, err)
+		}
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != len(before) {
+		t.Fatalf("leftover files: %v, %v", files, err)
+	}
+	if err = install(after, dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUnwritablePathPreventsPartialUpdate(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "app.js")
+	if err := os.WriteFile(first, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "z.js"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	source := fstest.MapFS{
+		"app.js": {Data: []byte("new")},
+		"z.js":   {Data: []byte("blocked")},
+	}
+	if install(source, dir) == nil {
+		t.Fatal("unexpected success")
+	}
+	data, err := os.ReadFile(first)
+	if err != nil || string(data) != "old" {
+		t.Fatalf("changed before staging completed: %q, %v", data, err)
+	}
+}

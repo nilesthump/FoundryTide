@@ -1,12 +1,22 @@
 # 潮汐铸造 · Foundry Tide
 
-**v2.0.0　群岛工业时代**　单机 3D 工业自动化建造游戏，支持 Windows、Android 和浏览器。
+**v2.1.0　港务商会**　单机 3D 工业自动化建造游戏，支持 Windows、Android 和浏览器。
 
-[观看 39 秒实机演示](https://nilesthump.github.io/FoundryTide/?v=2.0.0#gameplay)　·　[接管工业沙盒](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.0.0&mode=sandbox)　·　[进入主线](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.0.0&mode=campaign)　·　[下载 v2.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.0.0)
+[观看 24 秒实机演示](https://nilesthump.github.io/FoundryTide/?v=2.1.0#gameplay)　·　[接管工业沙盒](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.1.0&mode=sandbox)　·　[进入主线](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.1.0&mode=campaign)　·　[下载 v2.1.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.1.0)
 
-[![东锻重工的并列产线，点图播放游戏实录](site/poster.jpg)](https://nilesthump.github.io/FoundryTide/?v=2.0.0#gameplay)
+[![东锻重工的并列产线，点图播放游戏实录](site/commerce.jpg)](https://nilesthump.github.io/FoundryTide/?v=2.1.0#gameplay)
 
 从接通一条传送带开始，在 128 × 128 的连续海域建设跨岛工厂。开采铁矿、铜矿、石英砂和原油，经冶炼、精密加工与跨海运输，把芯片、发动机等材料送入远洋船厂。风机出力随潮位改变，低潮时要给高耗能机组留足电力。
+
+## v2.1 的第一次签约
+
+打开右侧「港务商会」。起步的工厂能在 45 秒内直供 12 份铁矿，押金 9，净奖金 20。加急单要 32 秒交出 8 块铁锭，净奖金 82。先比较预计缺口，补好断带再看一次。预估在独立副本中运行，正式签约只统计新出货，主线和委托可以同时完成。新厂到达 3 声望可购买第一项专精。暂停冻结时限，倍速和离线生产会推进合同时钟。
+
+- [委托与经营专精](docs/commerce.md) · [跨岛追踪与蓝图交换](docs/workshop.md) · [2.1 决策、UML、规格和任务](docs/iteration-2.1.md) · [2.1 验收记录](docs/acceptance-2.1.md)
+- 选择设备可沿航线追查上游、下游与积压点。蓝图可命名、预览、旋转和交换文本，仍需按实际地块和预算施工。
+- 菜单内「视听与引导」可以锁定白天或夜晚、开启节能、分别调节环境音和操作音。小屏也可从这里进入值班手册。
+- 当前工厂格式为 3，接受旧版格式 1 和 2。请保留升级前的导出文本，旧版本无法加载新版快照。两个窗口使用同一存档时，发现旧快照会停止自动覆盖。
+- [v2.0 群岛建厂实录 · 39 秒](https://nilesthump.github.io/FoundryTide/site/gameplay.mp4) 仍可观看。两期演示都用实际浏览器客户端及脚本操作录制，以固定帧时钟采样，混入游戏环境音。
 
 ## 两种开局
 
@@ -30,7 +40,7 @@
 | 搭建 | 底栏按基础、材料、精工和物流分类，手机可横滑。海面自动铺平台，采矿机只能放在矿脉上。 |
 | 批量施工 | 从蓝图选择两点连铺或框选图纸。可保存 20 张 32 × 32 以内的图纸，粘贴前可旋转。图纸从一级开始建造，航线重新配对。 |
 | 镜头 | 拖动平移，滚轮或双指缩放，航图可切换港区。 |
-| 快捷键 | 1–9 选设备，R 旋转设备或图纸，Q 转镜头，空格暂停，Esc 取消或关闭窗口。 |
+| 快捷键 | B 打开商会，L 切换照明，1–9 选设备，R 旋转设备或图纸，Q 转镜头，空格暂停，Esc 取消或关闭窗口。 |
 | 生产 | 前台支持 1×、2×、4×。每次离线最多按 1× 补算 8 小时，暂停后离线停产。 |
 | 保存 | 每 15 秒、编辑后及转入后台时保存。菜单可手动保存和复制工厂文本。不同设备与平台使用独立存储，请在卸载或清理数据前导出。避免多个窗口同时写同一槽。 |
 
@@ -42,7 +52,7 @@
 
 ## 持续开发
 
-[同类调研](docs/research.md) · [ADR](docs/adr.md) · [UML 与架构](docs/architecture.md) · [需求和任务](docs/spec-tasks.md) · [模拟规则](docs/simulation.md) · [美术音效](docs/art.md) · [客户端构建](docs/native.md) · [回归测试](docs/testing.md) · [验收记录](docs/acceptance-v2.md) · [后续计划](docs/roadmap.md)
+[同类调研](docs/research.md) · [ADR](docs/adr.md) · [UML 与架构](docs/architecture.md) · [需求和任务](docs/spec-tasks.md) · [模拟规则](docs/simulation.md) · [美术音效](docs/art.md) · [客户端构建](docs/native.md) · [回归测试](docs/testing.md) · [v2.0 历史验收](docs/acceptance-v2.md) · [后续计划](docs/roadmap.md)
 
 新增配方、地区、技术、工程和订单从 [内容目录](web/catalog.js) 开始。生产逻辑在 [仿真模块](web/sim.js)，建造事务、三维场景和界面分别维护。沙盒由测试程序执行实际生产与交付生成，进入游戏后继续正常模拟。
 

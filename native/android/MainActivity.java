@@ -7,16 +7,20 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 public final class MainActivity extends Activity {
     private static final String START = "file:///android_asset/index.html";
     private WebView game;
     private boolean paused;
+    private boolean backPending;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +59,15 @@ public final class MainActivity extends Activity {
                 return !START.equals(request.getUrl().toString());
             }
         });
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, new OnBackInvokedCallback() {
+                        @Override
+                        public void onBackInvoked() {
+                            requestBack();
+                        }
+                    });
+        }
         game.loadUrl(START);
     }
 
@@ -73,6 +86,30 @@ public final class MainActivity extends Activity {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
         }
+    }
+
+    // On Android 8–12 the framework still dispatches onBackPressed.
+    @Override
+    public void onBackPressed() {
+        requestBack();
+    }
+
+    private void requestBack() {
+        if (paused || backPending || isFinishing() || isDestroyed()) return;
+        backPending = true;
+        // Web handles one layer, such as a modal or construction tool. With
+        // nothing to close, leave through onPause so the current game is saved.
+        game.evaluateJavascript(
+                "typeof window.ftBack==='function' && window.ftBack()===true",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String handled) {
+                        backPending = false;
+                        if (!"true".equals(handled) && !paused && !isDestroyed() && !isFinishing()) {
+                            moveTaskToBack(true);
+                        }
+                    }
+                });
     }
 
     @Override

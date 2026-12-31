@@ -11,5 +11,6 @@ python3 tests/release.py --preflight
 if [[ "${1:-}" == "--browser" ]]; then
   FT_CPU=1 python3 tests/ui.py
   python3 tests/expansion.py
+  python3 tests/desk.py
   python3 tests/portal.py
 fi

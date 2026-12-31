@@ -44,6 +44,7 @@ test('v1 迁移保留原厂与在途物料，首章完结后接续第七单',()=
     const keys=['ore','ingot','gear','wire','core']
     const blank=Object.fromEntries(keys.map(k=>[k,0]))
     for(const m of old.machines){delete m.channel;m.buffer={...blank,...m.buffer}}
+    delete old.commerce
     delete old.tech
     old.totals=Object.fromEntries(keys.map(k=>[k,old.totals[k]]))
     const saved=JSON.stringify({version:1,at:0,state:old})
@@ -53,7 +54,7 @@ test('v1 迁移保留原厂与在途物料，首章完结后接续第七单',()=
     const migrated=F.decode(saved,13000)
     F.advance(want,13)
     assert.deepEqual(migrated.state,want)
-    assert.equal(JSON.parse(save(s)).version,2)
+    assert.equal(JSON.parse(save(s)).version,3)
     const bad=JSON.parse(saved)
     bad.state.machines[0].buffer.plastic=20
     assert.throws(()=>from(JSON.stringify(bad)))
