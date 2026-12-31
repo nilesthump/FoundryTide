@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12364a">
+<title>潮汐铸造 · Foundry Tide</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="海上工厂三维建造区"></canvas>
+<header>
+ <div class="brand block"><img src="icon.svg" alt=""><div>潮汐铸造<small>FOUNDRY TIDE</small></div></div>
+ <button class="block stats" id="stats" title="查看生产统计">
+  <span><i class="coin"></i><b id="coins">0</b></span><span id="energy"><i data-icon="bolt"></i><b id="supply"></b><small>kW</small></span>
+  <span id="tideBox"><i data-icon="wave"></i><b id="tide"></b><small id="countdown"></small></span>
+ </button>
+ <div class="block play">
+  <button id="pause" aria-label="暂停或继续"></button><button id="speed" title="生产倍速">1×</button>
+  <button id="audio" title="声音开关" aria-label="切换声音"></button><button id="menu" data-icon="menu" title="存档与设置" aria-label="存档与设置"></button>
+ </div>
+</header>
+<section id="task" class="block">
+ <button id="brief">
+  <div id="badge"></div><h2 id="orderTitle"></h2><i data-icon="chevron"></i>
+ </button>
+ <div class="progress"><img id="goods" alt=""><span id="goal"></span><strong id="number"></strong></div>
+ <div class="track"><div id="fill"></div></div>
+ <button id="suggest"></button>
+</section>
+<div id="aim" hidden><button id="pin" aria-label="定位本步操作">+</button></div>
+<aside class="block side">
+ <button id="plus" data-icon="plus" title="放大" aria-label="放大"></button>
+ <button id="minus" data-icon="minus" title="缩小" aria-label="缩小"></button>
+ <button id="turn" data-icon="turn" title="转动镜头 Q" aria-label="转动镜头"></button>
+ <button id="home" data-icon="home" title="返回厂区中心" aria-label="返回厂区中心"></button>
+ <button id="help" data-icon="help" title="操作与配方" aria-label="操作与配方"></button>
+</aside>
+<section id="inspector" class="block" hidden></section>
+<div id="message" role="status" hidden></div>
+<div id="tools">
+ <div id="placeInfo" class="block" hidden></div>
+ <div id="dock" class="block">
+  <button id="select" data-mode="select"><i data-icon="pointer"></i>查看</button>
+  <nav id="build" aria-label="建造"></nav>
+  <button id="remove" data-mode="remove"><i data-icon="remove"></i>拆除</button>
+ </div>
+</div>
+<div id="veil" hidden><article class="block" role="dialog" aria-modal="true"><div class="row"><h2 id="heading"></h2><button id="close" data-icon="close" aria-label="关闭"></button></div><div id="content"></div></article></div>
+<div id="loading"><img src="icon.svg" alt="">正在准备港区…</div>
+<script src="vendor/three.min.js"></script>
+<script src="sim.js"></script>
+<script src="models.js"></script>
+<script src="coast.js"></script>
+<script src="world.js"></script>
+<script src="app.js"></script>
+</body></html>
