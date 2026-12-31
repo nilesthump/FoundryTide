@@ -31,16 +31,16 @@ assert (root/'.nojekyll').is_file()
 portal=Links(root/'index.html')
 game=Links(root/'web/index.html')
 assert all(not urlsplit(uri).scheme for uri in game.urls)
-assert portal.chapters==[0,4,10,16,20]
+assert portal.chapters==[0,5,10,16,24]
 for slot in ('sandbox','campaign'):
     assert f'web/index.html?v={version}&mode={slot}' in portal.urls
 for suffix in ('Android.apk','Windows-x64.zip','Web.zip'):
     assert f'https://github.com/nilesthump/FoundryTide/releases/download/v{version}/FoundryTide-{version}-{suffix}' in portal.urls
-for name,duration in [('commerce',24),('gameplay',39)]:
+for name,duration in [('voyages',28),('commerce',24),('gameplay',39)]:
     movie=f'site/{name}.mp4'
     assert movie in portal.urls
     streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(root/movie)]))['streams']
     video=next(t for t in streams if t['codec_type']=='video')
     assert (video['width'],video['height'],video['codec_name'],int(video['nb_frames']))==(1280,720,'h264',16*duration)
     assert float(video['duration'])==duration and any(t['codec_name']=='aac' for t in streams)
-print(f'PASS Pages v{version}, local links, two game modes, 3 downloads, 5 chapters, 24s + 39s 720p + AAC')
+print(f'PASS Pages v{version}, local links, two game modes, 3 downloads, 5 chapters, 28s + 24s + 39s 720p + AAC')

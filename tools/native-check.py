@@ -18,7 +18,7 @@ CODE = int(manifest.attrib[android + "versionCode"])
 def check_versions():
     nums = [int(s) for s in VERSION.split(".")]
     assert len(nums) == 3 and all(0 <= n <= 65535 for n in nums)
-    assert CODE >= 3, "versionCode must upgrade public 2.0.0"
+    assert CODE >= 4, "versionCode must upgrade public 2.1.0"
     win = ROOT / "native/windows"
     assert 'version="' + VERSION + '.0"' in (win/"app.manifest").read_text()
     rc = (win/"app.rc").read_text()

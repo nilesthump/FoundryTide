@@ -667,6 +667,80 @@
     for (let i=-2;i<=2;i++)a.box(.039*i,.956,.087,.009,.138,.02,deep);
   }
 
+  // Both instruments share a brass dial and a folded two-colour needle. The
+  // reference plane is the dial face, with one local unit per outer radius.
+  const navTilt=.47, navBearing=.936, navPivot=[0,1.018,0], navRadius=.39;
+  function dial(b,r,compact){
+    const facets=compact?12:24;
+    b.local(identity().makeScale(r,r,r),()=>{
+      b.drum(0,-.19,0,.9,.26,compact?deep:turquoise,facets,1);
+      b.drum(0,-.035,0,1,.15,gold,facets,.977);
+      b.drum(0,.045,0,.86,.04,black,facets);
+      b.drum(0,.069,0,.787,.018,navy,facets);
+      const n=compact?8:16;
+      for(let i=0;i<n;i++)b.yaw(i*TAU/n,()=>{
+        const major=i%(n/4)===0;
+        b.box(major ? .635 : .711,.089,0,major ? .267 : .105,.021,major ? .076 : .041,major?ivory:aqua);
+      });
+    });
+  }
+  function needle(b,r){
+    b.local(identity().makeScale(r,r,r),()=>{
+      for(const end of signs)b.yaw(end===1?0:PI,()=>{
+        const tip=[.759,.12,0], left=[0,.12,-.242], right=[0,.12,.242], peak=[0,.25,0];
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute([
+          ...tip,...left,...peak, ...tip,...peak,...right, ...tip,...right,...left
+        ],3));
+        g.computeVertexNormals();
+        b.add(g,identity(),end===1?0xff3e29:ivory);
+      });
+      b.drum(0,.177,0,.139,.211,gold,10,.118);
+      b.drum(0,.288,0,.066,.033,black,8);
+    });
+  }
+  function compass(b,light,a){
+    base(b,'compass');plinth(b,deep,ivory);
+    // Two trunnions share the face's X axis. Leave all four belt seams clear.
+    for(const s of signs){
+      b.box(s*.376,.557,0,.147,.154,.556,navy,.018);
+      b.beam([s*.392,.588,-.186],[s*.429,navPivot[1],0],.094,.116,deep,.011);
+      b.beam([s*.392,.588,.186],[s*.429,navPivot[1],0],.094,.116,turquoise,.011);
+      b.pipe([.345*s,navPivot[1],0],[.466*s,navPivot[1],0],.11,navy,12);
+      b.pipe([.465*s,navPivot[1],0],[.488*s,navPivot[1],0],.077,gold,10);
+      b.box(.489*s,navPivot[1],0,.002,.071,.024,dark,0,.47);
+      b.box(.452*s,.553,0,.012,.082,.38,metal);
+      for(let i=-1;i<=1;i++)b.box(.461*s,.553,i*.084,.01,.083,.033,rubber,0,.35);
+    }
+    b.drum(0,.565,0,.27,.151,navy);
+    b.drum(0,.639,0,.239,.051,steel);
+    b.drum(0,.712,0,.18,.132,rubber);
+    // Front readout and rear cooling louvers.
+    b.box(0,.57,.31,.587,.169,.169,deep,.02);
+    b.box(-.072,.572,.396,.354,.11,.017,black,.006);
+    for(let i=0;i<5;i++){
+      light.box(-.201+i*.061,.571,.407,.04,.031+.012*i,.009,i===4?gold:aqua);
+    }
+    b.pipe([.189,.573,.383],[.189,.573,.431],.062,gold,10);
+    b.box(0,.602,-.322,.571,.224,.152,navy,.027);
+    for(let i=-2;i<=2;i++)b.box(.091*i,.602,-.402,.049,.146,.027,metal,0,.12);
+    b.local(translation(...navPivot).multiply(identity().makeRotationX(navTilt)),()=>{
+      b.drum(0,-.173,0,.184,.133,deep,16,.335);
+      b.drum(0,-.128,0,.359,.038,dark,20);
+      dial(b,navRadius,false);
+    });
+    needle(a,navRadius);
+  }
+  function navigatorItem(b){
+    const radius=.182;
+    b.local(translation(0,radius*.32,0),()=>{
+      dial(b,radius,true);
+      b.yaw(navBearing,()=>needle(b,radius));
+      b.pipe([0,-.021,-.165],[0,-.021,-.216],.036,gold,8);
+      b.box(0,-.021,-.217,.101,.052,.032,copper,.006);
+    });
+  }
+
   function port(b,light,a,exporting){
     const paint=exporting?vermilion:blue,shade=exporting?red:navy;
     base(b,exporting?'hub':'receiver');plinth(b,shade,steel);
@@ -787,14 +861,14 @@
 
   // Each movable unit is in its own pivot space. One draw per rigid mesh.
   const machines = {miner, furnace, press, coil, assembler, hub, power, splitter,
-    smelter, kiln, refinery, etcher, solar, motor:motorPlant, battery, lab, turbine, shipyard,
+    smelter, kiln, refinery, etcher, solar, motor:motorPlant, battery, lab, turbine, shipyard, compass,
     sender:(b,l,a)=>port(b,l,a,true), receiver:(b,l,a)=>port(b,l,a,false)};
   const goods = {ore, ingot, gear, wire, core, copperOre, sand, oil, copper:copperBar,
-    glass, plastic, circuit, panel, motor:motorItem, cell, chip, engine, vessel};
+    glass, plastic, circuit, panel, motor:motorItem, cell, chip, engine, vessel, navigator:navigatorItem};
   const pivots = {
     smelter:[0,1.136,0],kiln:[0,.81,0],refinery:[.131,.702,.398],
     solar:[0,1.042,0],motor:[0,.924,.298],turbine:[0,.977,.365],
-    sender:[-.061,.935,0], receiver:[-.061,.935,0],
+    sender:[-.061,.935,0], receiver:[-.061,.935,0], compass:navPivot,
     furnace: [-.214,1,.20], coil: [-.038,0,0],
     hub: [.216,1.241,.207], power:[0,1.106,.199]
   };
@@ -841,6 +915,8 @@
       case 'lab': part.rotation.y = .785*(1+sin(t*2.48)); break;
       case 'turbine': part.rotation.z = t*3.31; break;
       case 'shipyard': part.position.x = .207+.098*sin(t*1.83); break;
+      // Index one quarter-turn at a time in the tilted dial's plane.
+      case 'compass': part.rotation.set(navTilt,navBearing+1.25*t-.24*sin(5*t),0); break;
       case 'sender': part.rotation.y = .67*sin(t*1.19); break;
       case 'receiver': part.rotation.y = PI-.67*sin(t*1.19); break;
       case 'miner':

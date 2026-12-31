@@ -1,7 +1,7 @@
 // Foundry Tide • headless single-player simulation. No timers, DOM or I/O.
 ;(function (root) {
   'use strict'
-  const VERSION = 3, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
+  const VERSION = 4, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
   const catalog = root.FTCatalog || (typeof require==='function' && require('./catalog.js'))
   if(!catalog)throw new Error('请在 sim.js 之前加载 catalog.js')
   const {regions,tech,projects,chapters}=catalog
@@ -540,7 +540,8 @@
     return yes('订单完成，获得 '+o.reward+' 资金')
   }
   function create() {
-    const s={machines:[],coins:1000,stage:0,totals:count(),tick:0,micros:0,work:0,paused:false,base:0,recent:[],best:0,tech:[],commerce:guild.init()}
+    const s={machines:[],coins:1000,stage:0,totals:count(),tick:0,micros:0,work:0,paused:false,
+      base:0,recent:[],best:0,tech:[],commerce:guild.init(),fleet:Voyages.init()}
     for(const {x,z,type,dir} of initial) place(s,x,z,type,dir)
     advance(s,16)
     s.tick=0
@@ -611,8 +612,13 @@
   const numeric=n=>inRange(n,Number.MAX_SAFE_INTEGER-1e12)
   const modelKeys='type x z dir level item from progress age buffer accept send channel'.split(' ')
   const factoryKeys='machines coins stage totals tick micros work paused base recent best tech'.split(' ')
-  const currentKeys=[...factoryKeys,'commerce']
+  const guildKeys=[...factoryKeys,'commerce']
+  const currentKeys=[...guildKeys,'fleet']
+  const Voyages=root.Voyages||(typeof require==='function'&&require('./voyages.js'))
+  if(!Voyages)throw new Error('请在 sim.js 之前加载 voyages.js')
   const itemKeys=Object.keys(items)
+  const preNavigationItems=itemKeys.filter(id=>id!=='navigator')
+  const navigationVeins=new Set(projects.navigator.tiles.filter(t=>t.type==='miner').map(t=>t.x+t.z*SIDE))
   const createGuild=root.FTCommerce||(typeof require==='function'&&require('./commerce.js'))
   if(!createGuild)throw new Error('请在 sim.js 之前加载 commerce.js')
   const guild=createGuild({items,regions,STEP,check,numeric,exactKeys})
@@ -638,7 +644,12 @@
     return s
   }
   function unpack(s,v) {
-    check(exactKeys(s,v===2?factoryKeys:currentKeys)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
+    const expected=v===2?factoryKeys:v===3?guildKeys:currentKeys
+    check(exactKeys(s,expected)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
+    if(v<4) {
+      check(exactKeys(s.totals,preNavigationItems)&&Array.isArray(s.tech)&&!s.tech.includes('navigation'))
+      s.totals.navigator=0
+    }
     if(!Array.isArray(s.machines[0]))return s
     s.machines=s.machines.map(record=>{
       check(Array.isArray(record)&&record.length===12)
@@ -650,19 +661,22 @@
     })
     return s
   }
-  function validate(s) {
+  function validate(s,v) {
     check(exactKeys(s,currentKeys)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
     check(numeric(s.coins)&&numeric(s.tick)&&inRange(s.micros,STEP-1)&&inRange(s.work,SCALE-1))
     check(typeof s.paused==='boolean'&&numeric(s.stage))
     check(exactKeys(s.totals,itemKeys)&&itemKeys.every(key=>numeric(s.totals[key])))
     check(inRange(s.base,s.totals[contract(s.stage).item]))
-    guild.validate(s)
     check(Array.isArray(s.tech)&&s.tech.length<=tech.length&&new Set(s.tech).size===s.tech.length)
     for(const id of s.tech) {
       const t=techById.get(id)
       check(t&&s.stage>=t.stage&&t.requires.every(key=>s.tech.includes(key)))
       check(Object.entries(t.need).every(([item,n])=>s.totals[item]>=n))
     }
+    const navigation=s.tech.includes('navigation')
+    check(navigation||!s.totals.navigator)
+    guild.validate(s)
+    Voyages.validate(s,items)
     check(Array.isArray(s.recent)&&s.recent.length<=SIDE*SIDE*240)
     check(s.recent.every((tick,i)=>inRange(tick,s.tick,Math.max(0,s.tick-239))&&(!i||tick>=s.recent[i-1])))
     check(inRange(s.best,s.stage===5?Math.min(s.totals.core-s.base,SIDE*SIDE*240):0,s.recent.length))
@@ -678,7 +692,8 @@
         check(!slots.has(m.type+m.channel))
         slots.add(m.type+m.channel)
       }
-      check(m.type!=='miner'||mineAt(m.x,m.z))
+      if(m.type==='miner')check(mineAt(m.x,m.z)&&(v>=4||!navigationVeins.has(key)))
+      check(navigation||m.item!=='navigator')
       check(inRange(m.level,m.type==='hub'?1:3,1)&&inRange(m.send,m.type==='splitter'?2:0)&&inRange(m.accept,3))
       const spec=types[m.type], duration=cycle(m)
       check(inRange(m.age,duration)&&m.progress===(duration?m.age/duration:0))
@@ -694,10 +709,11 @@
     check(typeof json==='string'&&json.length<16*1024*1024)
     let data
     try { data=JSON.parse(json) } catch { check(false) }
-    check(exactKeys(data,['version','at','state'])&&[1,2,VERSION].includes(data.version)&&numeric(data.at)&&numeric(nowMs))
+    check(exactKeys(data,['version','at','state'])&&[1,2,3,VERSION].includes(data.version)&&numeric(data.at)&&numeric(nowMs))
     const state=data.version===1?migrate(data.state):unpack(data.state,data.version)
     if(data.version<3)state.commerce=guild.init()
-    validate(state)
+    if(data.version<4)state.fleet=Voyages.init()
+    validate(state,data.version)
     const seconds=state.paused?0:Math.max(0,Math.min(MAX_IDLE,(nowMs-data.at)/1000))
     const before={...state.totals},wallet=state.coins
     advance(state,seconds)

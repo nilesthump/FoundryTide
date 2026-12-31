@@ -1,4 +1,4 @@
-潮汐铸造 / Foundry Tide 2.1.0
+潮汐铸造 / Foundry Tide 2.2.0
 Windows 10/11 x64
 
 解压并打开 FoundryTide.exe。无需管理员权限，首次启动即可断网游玩。

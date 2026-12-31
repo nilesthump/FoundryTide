@@ -43,11 +43,12 @@ function campaign(stop=36,log=false) {
 }
 function empire(log=false){
   const s=campaign(36,log)
+  ok(F.research(s,'navigation'))
   for(const key of Object.keys(F.projects))if(F.quote(s,key).count)ok(F.construct(s,key))
-  F.advance(s,57.75)
+  F.advance(s,62.75)
   assert.ok(s.machines.length>800)
   assert.equal(s.tech.length,F.tech.length)
-  assert.equal(F.routes(s).filter(p=>p.sender&&p.receiver).length,37)
+  assert.equal(F.routes(s).filter(p=>p.sender&&p.receiver).length,45)
   assert.ok(Object.values(s.totals).every(n=>n>0))
   return s
 }

@@ -193,7 +193,7 @@ def check_app(apk):
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "am", "start", "-W", "-n", component, "--ez", "restore", "true")
     assert before == await_probe("RESTORE"), "Cold launch changed a paused snapshot"
-    print("PASS Android WebView: 20 machines, paused guild job, system Back, cold restart", flush=True)
+    print("PASS Android WebView: 20 machines, paused guild job and outbound ship, system Back, cold restart", flush=True)
 
 
 def main():

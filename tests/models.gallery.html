@@ -12,13 +12,18 @@
   a:hover,a:focus-visible{background:#234d62;outline:2px solid #59ecce}
   canvas,small{display:block;margin:auto}
   canvas{max-width:100%;height:auto}
+  #navigation section{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+  #navigation figcaption{padding:.35em 0}
+  #navigation figure{margin:0;background:#163a50;border:1px solid #35596b;border-radius:10px;text-align:center}
 </style>
 <body>
 <h1>潮汐铸造 · 模型验收</h1>
 <p>使用当前目录中的实机模型与灯光。点选缩略图可导出 128 × 128 透明 PNG。传送带依邻格拼装，须在实际产线上检查。</p>
 <script src="../web/vendor/three.min.js"></script>
 <script src="../web/catalog.js"></script>
-<script src="../web/commerce.js"></script><script src="../web/sim.js"></script>
+<script src="../web/commerce.js"></script>
+<script src="../web/voyages.js"></script>
+<script src="../web/sim.js"></script>
 <script src="../web/models.js"></script>
 <script src="../web/islands.js"></script>
 <script>
@@ -39,11 +44,11 @@ function section(title){
   document.body.append(h,grid)
   return grid
 }
-function icon(grid,obj,id,name){
+function render(obj,view=[6,12,16],sizePx=128){
   const center=new T.Box3().setFromObject(obj,true).getCenter(new T.Vector3())
   scene.add(obj)
   obj.updateMatrixWorld(true)
-  camera.position.copy(center).add(new T.Vector3(6,12,16))
+  camera.position.copy(center).add(new T.Vector3(...view))
   camera.lookAt(center)
   camera.updateMatrixWorld()
   camera.left=camera.bottom=-1
@@ -65,14 +70,18 @@ function icon(grid,obj,id,name){
   camera.top=y+radius
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
-  const anchor=document.createElement('a'),canvas=document.createElement('canvas'),label=document.createElement('small')
-  canvas.width=canvas.height=128
-  canvas.getContext('2d').drawImage(renderer.domElement,0,0,128,128)
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=sizePx
+  canvas.getContext('2d').drawImage(renderer.domElement,0,0,sizePx,sizePx)
+  scene.remove(obj)
+  return canvas
+}
+function icon(grid,obj,id,name){
+  const anchor=document.createElement('a'),canvas=render(obj),label=document.createElement('small')
   label.textContent=anchor.download=id+'.png'
   anchor.href=canvas.toDataURL('image/png')
   anchor.append(canvas,document.createTextNode(name),label)
   grid.append(anchor)
-  scene.remove(obj)
 }
 const machines=section('设备')
 for(const [id,{name}] of Object.entries(FT.types)){
@@ -87,6 +96,23 @@ Islands.kinds.forEach((kind,i)=>icon(islands,Islands.build(kind),kind,['灯塔',
 icon(islands,Islands.ship(),'freighter','集装箱船')
 const beds=section('海床资源')
 for(const id of new Set(FT.deposits.map(d=>d.item)))icon(beds,Islands.deposit(id),'deposit-'+id,FT.items[id].name)
+
+// Fixed views of both instruments for silhouette, seam and calibration checks.
+const navigation=document.createElement('div')
+navigation.id='navigation'
+document.body.append(navigation)
+for(const [obj,name] of [[Models.machine('compass'),FT.types.compass.name],
+                        [Models.item('navigator'),FT.items.navigator.name]]){
+  const h=document.createElement('h2'),grid=document.createElement('section')
+  h.textContent=name
+  navigation.append(h,grid)
+  for(const [label,view] of [['正视',[0,0,16]],['右视',[16,0,0]],['俯视',[0,16,.001]],['背面',[-7,8,-16]]]){
+    const figure=document.createElement('figure'),caption=document.createElement('figcaption')
+    caption.textContent=label
+    figure.append(render(obj,view,256),caption)
+    grid.append(figure)
+  }
+}
 Islands.dispose()
 Models.dispose()
 renderer.dispose()

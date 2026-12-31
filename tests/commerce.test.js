@@ -38,7 +38,10 @@ test('R01 正式版旧档 8 份 × 3 组离线时长，保持旧引擎逐字段�
     for(const [i,ms] of when.entries()){
       const s=F.decode(JSON.stringify(sample),ms).state
       assert.equal(digest(v,s),expected[i],name+' '+ms)
-      assert.deepEqual(s.commerce,F.create().commerce)
+      const fresh=F.create()
+      assert.deepEqual(s.commerce,fresh.commerce)
+      assert.deepEqual(s.fleet,fresh.fleet)
+      assert.equal(s.totals.navigator,0)
       assert.deepEqual(s,read(s))
       if(name==='v1-complete')assert.equal(F.order(s).number,7)
       if(name==='v2-endless')assert.equal(F.order(s).number,41)

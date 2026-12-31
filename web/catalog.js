@@ -6,7 +6,8 @@
     ['copperOre','铜矿',2], ['sand','石英砂',2], ['oil','原油',3],
     ['copper','精铜',9], ['glass','玻璃',9], ['plastic','聚合物',12],
     ['circuit','电路板',35], ['panel','光伏板',72], ['motor','电机',42],
-    ['cell','电池',44], ['chip','芯片',86], ['engine','发动机',125], ['vessel','远洋船',420]
+    ['cell','电池',44], ['chip','芯片',86], ['engine','发动机',125], ['vessel','远洋船',420],
+    ['navigator','航海仪',230]
   ]) items[key]={name,value}
   const types={
     sender:{name:'发运港',cost:100,watts:2,ticks:12,output:null,recipe:{},desc:'四面进货。指定频道后按顺序航运到同号接收港，每 3 秒发送一件。'},
@@ -22,7 +23,8 @@
     ['battery','电池厂',165,10,18,'cell',{wire:2,plastic:1}],
     ['lab','光刻实验室',205,11,24,'chip',{circuit:1,glass:1}],
     ['turbine','涡轮厂',250,12,24,'engine',{core:1,motor:1}],
-    ['shipyard','造船坞',490,16,48,'vessel',{engine:1,chip:1,cell:2}]
+    ['shipyard','造船坞',490,16,48,'vessel',{engine:1,chip:1,cell:2}],
+    ['compass','导航装配台',380,14,32,'navigator',{chip:1,circuit:1}]
   ]) {
     const names={gear:'齿轮',wire:'线圈',core:'动力核心'}
     const needs=Object.entries(recipe).map(([id,n])=>n+' 份'+(names[id]||items[id].name)).join('、')
@@ -55,7 +57,8 @@
     ['storage','电化学储能',18,{plastic:20,wire:52},['freight','petro'],['battery'],'把铜线圈和聚合物封装成电池。'],
     ['litho','精密光刻',20,{circuit:20,glass:36},['board','silica'],['lab'],'精密加工船载控制芯片。'],
     ['propulsion','船舶动力',22,{motor:18,core:28},['drive'],['turbine'],'将电机与动力核心整合为主机。'],
-    ['ocean','远洋制造',24,{engine:14,chip:18,cell:24},['propulsion','litho','storage'],['shipyard'],'集成三路供应链，解锁造船坞。']
+    ['ocean','远洋制造',24,{engine:14,chip:18,cell:24},['propulsion','litho','storage'],['shipyard'],'集成三路供应链，解锁造船坞。'],
+    ['navigation','星图导航',36,{vessel:36,chip:90,circuit:96},['ocean'],['compass'],'将芯片和电路板装配成航海仪，解锁商会远洋特供。']
   ].map(([id,name,stage,need,requires,unlocks,desc])=>({id,name,stage,need,requires,unlocks,desc}))
 
   // Each project owns dedicated feeders. Branches are compiled into stable, editable
@@ -64,7 +67,7 @@
   const primary={copperOre:1,copper:1,sand:2,glass:2,oil:3,plastic:3,gear:4,wire:4,ingot:4}
   const process={copper:'smelter',glass:'kiln',plastic:'refinery',gear:'press',wire:'coil',ingot:'furnace'}
   const plant={circuit:[5,'etcher'],cell:[6,'battery'],panel:[7,'solar'],chip:[7,'lab'],
-    core:[8,'assembler'],motor:[9,'motor'],engine:[10,'turbine'],vessel:[11,'shipyard']}
+    core:[8,'assembler'],motor:[9,'motor'],engine:[10,'turbine'],vessel:[11,'shipyard'],navigator:[11,'compass']}
   const stockNames={gear:'齿轮',wire:'线圈',core:'动力核心',ingot:'铁锭'}
   const rows=regions.map(()=>0)
   const offset=i=>!i?0:i%2?-(i+1)/2:i/2
@@ -125,6 +128,9 @@
       if(!deposits.some(d=>d.x===x&&d.z===z))deposits.push({x,z,item:r.resource,region:r.id})
     }
   }
+
+  // Preserve the positions and ordering of all pre-navigation deposits, too.
+  plan('navigator')
 
   const chapters=['初潮试产','海床资源','跨海装配','精密工业','远洋交付','群岛联合']
   const orders=[

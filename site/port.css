@@ -65,7 +65,7 @@ article a{margin-top:auto;color:var(--sea);font-size:14px}
 .files strong{font-size:18px}
 .files small{color:var(--fog)}
 .files b{grid-row:1/3;grid-column:2;font:700 24px system-ui;color:var(--gold)}
-.more{margin-top:24px}
+.more{margin-top:24px;flex-wrap:wrap}
 footer{justify-content:start;border-top:1px solid var(--rule);border-bottom:0;padding:28px 0 44px}
 footer span{margin-right:auto;letter-spacing:.09em}
 @media(max-width:1130px) and (min-width:901px){

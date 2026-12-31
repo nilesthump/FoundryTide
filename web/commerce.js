@@ -1,5 +1,5 @@
 // Harbour Guild. FT owns production, the Guild only reads recorded hub shipments.
-// Keep the g1 offer rules stable for signed jobs, even when the board evolves.
+// Old g1/g2 offers retain their own terms. The navigation slot uses a separate rule n1.
 ;(function (root) {
 'use strict'
 function createGuild({items,regions,STEP,check,numeric,exactKeys}){
@@ -21,7 +21,16 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     ['gear',16,12,17],['motor',17,8,11],['wire',18,16,22],['cell',19,7,11],
     ['chip',21,8,11],['core',22,16,23],['engine',23,8,11],['vessel',25,4,6]
   ]
-  const kinds=['稳健','加急','联合采购'], gains=[3,6,9]
+  const kinds=['稳健','加急','联合采购','远洋特供'], gains=[3,6,9,9]
+  // Increasing rate targets. The final customer needs both a faster compass
+  // and more chips than the standard upstream lab can supply continuously.
+  const charters=[
+    ['星图校准',7,72,{navigator:8,chip:10}],
+    ['引航中继',5,75,{navigator:11,circuit:14}],
+    ['潮汐浮标',6,90,{navigator:14,panel:12,cell:11}],
+    ['极夜领航',11,96,{navigator:20,vessel:7,engine:13}]
+  ]
+  const navigation=s=>s.stage>=36&&s.tech.includes('navigation')
   const yes=message=>({ok:true,message}),no=message=>({ok:false,message})
   const init=()=>({rep:0,won:0,lost:0,owned:[],policy:'none',active:null,last:null})
   const hasPolicy=(c,id)=>id==='none'||c.owned.includes(id)
@@ -58,16 +67,23 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     [66,72,64,60,72,64,69,60,66,70,63,68],
     [56,68,55,59,72,57,75,54,60,56,68,58]
   ]
-  function terms(stage,round,index,policy,rep,rule='g2'){
-    const need=demand(stage,round,index)
+  function request(stage,round,index,rule){
+    if(rule==='n1'){
+      const [name,region,duration,need]=charters[round%charters.length]
+      return {name,region,duration,need:{...need}}
+    }
     const region=stage?((round%12)*5+stage%12+index*3)%12:[0,4,5][index]
-    const kind=kinds[index],title=regions[region].name+' · '+['常备补给','限时专送','联采清单'][index]
-    const value=lotKeys(need).reduce((sum,key)=>sum+items[key].value*need[key],0)
-    const deposit=Math.ceil([6,8,10][index]+value*[.25,.8,.45][index])
     const original=(stage?[90,60,130]:[45,32,64])[index]
     const duration=rule==='g2'&&stage&&index?schedules[index-1][region]:original
+    return {name:['常备补给','限时专送','联采清单'][index],region,duration,need:demand(stage,round,index)}
+  }
+  function terms(stage,round,index,policy,rep,rule){
+    const {name,region,duration,need}=request(stage,round,index,rule)
+    const kind=kinds[index],title=regions[region].name+' · '+name
+    const value=lotKeys(need).reduce((sum,key)=>sum+items[key].value*need[key],0)
+    const deposit=Math.ceil([6,8,10,80][index]+value*[.25,.8,.45,.7][index])
     const seconds=policy==='grace'?Math.ceil(duration*1.4):duration
-    const bonus=ranks[rankOf(rep)][2],base=[14,30,55][index]+value*[.5,1.3,.85][index]
+    const bonus=ranks[rankOf(rep)][2],base=[14,30,55,180][index]+value*[.5,1.3,.85,1.5][index]
     const reward=Math.ceil(base*(100+bonus)*(policy==='premium'?135:100)/10000)
     return {id:[rule,stage,round,index,policy].join('-'),kind,title,region,need,seconds,
       deposit,reward,rep:gains[index],refund:policy==='insurance'?Math.floor(deposit*.8):0,policy}
@@ -77,9 +93,10 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     const c=s.commerce
     check(typeof id==='string'&&id.length<=60)
     const [rule,stage,round,index,policy]=id.split('-')
-    check(rule==='g1'||rule==='g2')
+    if(rule==='n1')check(+index===3&&+stage>=36&&navigation(s))
+    else check((rule==='g1'||rule==='g2')&&[0,1,2].includes(+index))
     check(numeric(+stage)&&+stage<=s.stage&&+round===c.won+c.lost-Number(previous))
-    check([0,1,2].includes(+index)&&hasPolicy(c,policy))
+    check(hasPolicy(c,policy))
     const rep=c.rep-(status==='won'?gains[+index]:0)
     const p=policies.find(x=>x.id===policy)
     check(rep>=0&&(!p||rep>=p.rep))
@@ -108,8 +125,8 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
   function offers(s){
     const c=s.commerce
     if(c.active)return []
-    return kinds.map((_,index)=>{
-      const offer=terms(s.stage,c.won+c.lost,index,c.policy,c.rep)
+    return kinds.slice(0,navigation(s)?4:3).map((_,index)=>{
+      const offer=terms(s.stage,c.won+c.lost,index,c.policy,c.rep,index===3?'n1':'g2')
       return {...offer,...(s.coins>=offer.deposit?yes('签约'):no('押金还差 '+(offer.deposit-s.coins)))}
     })
   }

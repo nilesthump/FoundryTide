@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 global.THREE = require('../web/vendor/three.min.js');
 require('../web/models.js');
 const machines = ['miner', 'furnace', 'press', 'coil', 'assembler', 'hub', 'power', 'splitter',
-  'smelter','kiln','refinery','etcher','solar','motor','battery','lab','turbine','shipyard','sender','receiver'];
+  'smelter','kiln','refinery','etcher','solar','motor','battery','lab','turbine','shipyard','sender','receiver','compass'];
 const items = ['ore', 'ingot', 'gear', 'wire', 'core','copperOre','sand','oil','copper','glass','plastic','circuit',
-  'panel','motor','cell','chip','engine','vessel'];
+  'panel','motor','cell','chip','engine','vessel','navigator'];
 const F = require('../web/sim.js');
 const fs = require('node:fs');
 const path = require('node:path');

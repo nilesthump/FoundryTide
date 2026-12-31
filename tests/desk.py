@@ -76,7 +76,7 @@ def test(browser,w,h):
         check("document.querySelector('#broken').value==='?' && document.querySelector('#brokenBackup').value==='!'")
         check('ftBack()')
         tap('saveAlert');tap('discard');tap('force')
-        check("document.querySelector('#saveAlert').hidden && JSON.parse(localStorage.getItem('foundrytide.v1')).version===3")
+        check("document.querySelector('#saveAlert').hidden && JSON.parse(localStorage.getItem('foundrytide.v1')).version===4")
         assert not errors,errors
         print('PASS',name,'contract, settlement, policy, cancel, lighting, preferences, Back, recovery',flush=True)
     except Exception:

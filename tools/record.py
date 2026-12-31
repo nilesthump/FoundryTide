@@ -6,11 +6,11 @@ from pathlib import Path
 import os,sys,time,math
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'build/trade-frames'
+OUT=ROOT/'build/fleet-frames'
 OUT.mkdir(parents=True,exist_ok=True)
 FPS=16
 # Global start time, duration, save slot
-cuts=[(0,4,'sandbox'),(4,6,'campaign'),(10,6,'campaign'),(16,4,'sandbox'),(20,4,'sandbox')]
+cuts=[(0,5,'sandbox'),(5,5,'sandbox'),(10,14,'sandbox'),(24,4,'sandbox')]
 
 def film(browser,i):
     start,duration,mode=cuts[i]
@@ -33,36 +33,32 @@ def film(browser,i):
     def pan(a,b,f):
         v=(1-math.cos(math.pi*min(1,max(f,0))))/2
         p.evaluate("([x,z,zoom])=>cameraRig.focus({x,z},zoom)",[x+(y-x)*v for x,y in zip(a,b)])
-    if mode=='sandbox':click('#speed')
+    if i==0:
+        click('#light');click('[data-group="2"]')
     if i==1:
         click('#exchange')
-        p.wait_for_function("document.querySelector('#estimate0.enough')",polling=50)
+        p.wait_for_function("document.querySelector('#estimate3') && !document.querySelector('#estimate3').textContent.includes('推算')",polling=60)
     if i==2:
-        click('#exchange');click('#quote0');click('#sign')
-        click('#speed');click('#speed')
+        click('#fleet')
     if i==3:
-        click('#routes')
-    if i==4:
-        click('#light');click('#atlas');click('[data-port="11"]');click('[data-group="2"]')
+        click('#speed');click('#light');click('#light')
     before=time.time()
     for n in range(duration*FPS):
         t=n/FPS
         if i==0:
-            pan([9,53,.59],[7.1,55.1,1.2],t/4)
+            pan([106.3,93.6,.85],[107,93.25,1.88],t/5)
         if i==1:
-            if n==53:click('#quote0')
-            if n==82:click('#sign')
+            if n==47:click('#quote3')
+            if n==75:click('#sign')
         if i==2:
-            if n==5:click('#pin')
-            pan([11,11.5,1],[11.3,10.1,1.25],t/4)
-            if n==74:click('#exchange')
-            if n==87:assert '如期交付' in p.locator('.conclusion').inner_text(timeout=2000)
+            if n==24:click('[data-destination="1"]')
+            if n==50:click('#embark')
+            if n==76:
+                click('#sail');click('#speed');click('#speed')
+            if n==202:click('#unload')
+            if n==214:assert '1 / 18' in p.locator('.seaHead').inner_text()
         if i==3:
-            if n==10:click('[data-endpoint]:nth-of-type(2)' if p.locator('[data-endpoint]:nth-of-type(2)').count() else '[data-endpoint]')
-            if n==24:click('#trace')
-            if n==49:click('[data-trace-dir="down"]')
-        if i==4:
-            pan([107,99,.85],[106.6,99,1.56],t/4)
+            pan([106.7,99.3,1.56],[104.7,97.5,.73],t/4)
         p.evaluate("step()")
         assert not errors,errors
         index=start*FPS+n

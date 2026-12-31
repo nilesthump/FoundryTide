@@ -2,6 +2,7 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const paths={
+ fleet:'M2 20q2 2 5 0t5 0q3 2 5 0t5 0M3 11l9-3 9 3-3 6H6ZM7 9V5h10v4M12 2v3m0 3v9',
  trade:'M3 9h18L12 3 3 9ZM4 21h16M6 18v-6m4 6v-6m4 6v-6m4 6v-6',day:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 0-10 0 5 5 0 0 0 10 0',
  night:'M20.5 13A9 9 0 1 1 11 3.5a7.5 7.5 0 0 0 9.5 9.5Z',auto:'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',lab:'M9 3h6M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8',project:'M4 9l8-5 8 5-8 5zM4 13l8 5 8-5M4 17l8 5 8-5',
@@ -19,7 +20,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const img=key=>'<img src="icons/'+key+'.png" alt="">'
 const fmt=n=>n.toLocaleString('zh-CN')
 const mainKey='foundrytide.v1',pref=mainKey+'.muted',activeKey='foundrytide.active'
-let id,vault,ops,exchange,sandbox=false,group=0
+let id,vault,ops,exchange,fleet,sandbox=false,group=0
 const prefs={light:'auto',eco:false,guide:true,ambience:24,sfx:75}
 const settings='foundrytide.display.2'
 try{
@@ -36,7 +37,7 @@ function persistPrefs(){
 const families=[
  ['基础',['belt','miner','furnace','press','coil','assembler','splitter','hub','power']],
  ['材料',['miner','smelter','kiln','refinery','etcher','solar']],
- ['精工',['motor','battery','lab','turbine','shipyard']],
+ ['精工',['motor','battery','lab','turbine','shipyard','compass']],
  ['物流',['belt','splitter','hub','sender','receiver','power']]
 ]
 let types=families[0][1]
@@ -220,6 +221,7 @@ function update(){
   }
   if(sel)inspect()
   exchange?.refresh()
+  fleet?.refresh()
   const l=lessons[state.stage]
   $('coach').hidden=!l||!prefs.guide||!!sel||tool!=='select'||!!ops?.batch
   if(!$('coach').hidden){
@@ -353,7 +355,7 @@ function claim(){
   toast(res.message)
 }
 function dialog(title,html){
-  $('veil').classList.remove('wide','trading');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
+  $('veil').classList.remove('wide','trading','admiralty');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
   $('content').parentElement.scrollTop=0
 }
 function close(){$('veil').hidden=true}
@@ -402,7 +404,7 @@ function orderPage(){
   $('next').onclick=()=>{close();if(o.ready)claim();else if(o.hint)locate(o.hint);else if(o.project)ops.project(o.project)}
 }
 function help(){
-  dialog('操作与配方','<p>主线从第一单开始，工业沙盒载入已通关的群岛工厂。两者独立保存，图纸共用。港务商会可签押金委托，成功交货后赚取奖金和声望。点航图可到达各港区，工程提供生产线用料清单和批量施工。按研究条件完成交付以解锁新设备。用同一频道连接发运港与接收港。</p><p>点金色加号补上首条传送带。点订单标题可看改造顺序。建议路线以外的交付同样有效。</p><p>选择底栏设备后点地面建造，可连续放置。只有采矿机必须落在矿脉上，海面会自动铺设平台。点设备查看缺料、追踪供料、转向、升级或拆除。拆除全额退款，机内物料随之清空。</p><p>拖动平移，滚轮或双指缩放。B 打开港务商会，L 切换照明，R 旋转设备，Q 转镜头，空格暂停，Esc 取消。手机底栏可横滑。点击顶部数字查看供电和出货。</p><h3>设备与输送</h3>'+
+  dialog('操作与配方','<p>主线从第一单开始，工业沙盒载入已通关的群岛工厂。两者独立保存，图纸共用。船队从港口购回已交付的货物，按启航时的行情锁定回款。初航可用 8 份铁矿。港务商会可签押金委托，成功交货后赚取奖金和声望。点航图可到达各港区，工程提供生产线用料清单和批量施工。按研究条件完成交付以解锁新设备。用同一频道连接发运港与接收港。</p><p>点金色加号补上首条传送带。点订单标题可看改造顺序。建议路线以外的交付同样有效。</p><p>选择底栏设备后点地面建造，可连续放置。只有采矿机必须落在矿脉上，海面会自动铺设平台。点设备查看缺料、追踪供料、转向、升级或拆除。拆除全额退款，机内物料随之清空。</p><p>拖动平移，滚轮或双指缩放。F 调度船队，B 打开港务商会，L 切换照明，R 旋转设备，Q 转镜头，空格暂停，Esc 取消。手机底栏可横滑。点击顶部数字查看供电和出货。</p><h3>设备与输送</h3>'+
    Object.keys(FT.types).map(k=>'<div class="row">'+img(k)+'<span><b>'+FT.types[k].name+'</b>　'+FT.types[k].desc+'</span></div>').join('')+
    '<p>箭头指向出口，加工设备从其余三面进料。出口相对时无法输送。配方不兼容会堵塞，拆除重铺可清空残留货物。供电不足时增建风机。离线按正常速度生产，最多 8 小时，暂停后离线也停产。</p>')
 }
@@ -424,7 +426,7 @@ function preferences(){
 }
 function menu(){
   dialog('港区管理 · '+(sandbox?'工业沙盒':'主线'),' <p>进度自动保存在本机。换设备前可复制存档文本。离线按 1× 生产，最多结算 8 小时。</p>'+
-    '<button id="save" class="action primary">立即保存</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.1.0　单机版</small>')
+    '<button id="save" class="action primary">立即保存</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.2.0　单机版</small>')
   $('save').onclick=()=>{close();if(save())toast('已保存到本机');else recover()}
   $('toggle').onclick=()=>{$('audio').click();menu()}
   $('manual').onclick=help;$('prefs').onclick=preferences
@@ -467,6 +469,7 @@ ops=Industry.install({world,dialog,close,notify:toast,mode,save,edit,inspect:cho
   refresh(){renderBuild();update()},
   commit(next){state=next;world.rebuild(state);save();cue('place');update()}
 })
+fleet=Fleet.install({dialog,close,save,update,toast,cue,ops,get state(){return state}})
 exchange=Exchange.install({dialog,close,save,update,toast,cue,get state(){return state}})
 renderBuild()
 $('slot').onclick=()=>{
@@ -551,6 +554,7 @@ document.addEventListener('keydown',e=>{
   if(!$('veil').hidden||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
   if(!primed)unlock()
   if(e.code==='Space'){e.preventDefault();togglePause()}
+  if(e.code==='KeyF')fleet.open()
   if(e.code==='KeyB')exchange.desk()
   if(e.code==='KeyL')changeLight()
   if(e.code==='KeyQ')$('turn').click()

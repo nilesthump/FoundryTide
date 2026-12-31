@@ -28,11 +28,11 @@ sequenceDiagram
   V->>S: 定期或切后台时保存
 ```
 
-## 从 1.0.0 或 2.0.0 覆盖升级
+## 从 1.0.0、2.0.0 或 2.1.0 覆盖升级
 
-Android 沿用包名 `io.github.nilesthump.foundrytide`、原签名证书和资产入口。2.1.0 的 versionCode 为 3，可从版本码 1 或 2 覆盖安装。保留既有应用数据，卸载前请先导出存档。Windows 沿用原始文件路径、浏览器配置目录和页面地址。存档格式迁移在游戏逻辑层完成，两个宿主不解析或清空存档。
+Android 沿用包名 `io.github.nilesthump.foundrytide`、原签名证书和资产入口。2.2.0 的 versionCode 为 4，可从版本码 1、2 或 3 覆盖安装。保留既有应用数据，卸载前请先导出存档。Windows 沿用原始文件路径、浏览器配置目录和页面地址。存档格式迁移在游戏逻辑层完成，两个宿主不解析或清空存档。
 
-发布前在旧版留一份包含在途货物的存档，关闭应用，直接安装升级版。分别验证从旧版恢复的机器数量、库存、资金和订单，并在新版继续生产、重启后再次读取。Android 升级验证可用 `adb install -r dist/FoundryTide-2.1.0-Android.apk`，不应先卸载旧包。Windows 应在与旧版相同的浏览器环境内验证。
+发布前在旧版留一份包含在途货物的存档，关闭应用，直接安装升级版。分别验证从旧版恢复的机器数量、库存、资金和订单，并在新版继续生产、重启后再次读取。Android 升级验证可用 `adb install -r dist/FoundryTide-2.2.0-Android.apk`，不应先卸载旧包。Windows 应在与旧版相同的浏览器环境内验证。
 
 ### 决策 N2 · Android 返回键
 
@@ -58,14 +58,14 @@ Android 13 及以上接入系统返回回调，Android 8–12 走 Activity 的 `
 
 ### 离线迁移复测
 
-从 [v1.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v1.0.0) 和 [v2.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.0.0) 的正式附件各取 Android APK 和 Web ZIP。保留原文件名，放在同一个本地目录。准备已通过发行包检查的新版目录、Python Playwright 和 Chromium。在仓库根目录执行下列命令，可用 `FT_CHROMIUM` 指向本地 Chromium 可执行文件。
+从 [v1.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v1.0.0)、[v2.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.0.0) 和 [v2.1.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.1.0) 的正式附件各取 Android APK 和 Web ZIP。保留原文件名，放在同一个本地目录。准备已通过发行包检查的新版目录、Python Playwright 和 Chromium。在仓库根目录执行下列命令，可用 `FT_CHROMIUM` 指向本地 Chromium 可执行文件。
 
 ```bash
 python3 -B tests/release.py dist
 python3 native/upgrade.py "$HOME/FoundryTide-old" dist
 ```
 
-脚本先核验四个旧包的固定 SHA-256。对每个来源分别运行三个独立进程，创建测试档、升级、再次重启。旧版先接通断带、暂停，v2 另在沙盒中保留 854 台工厂。新版对比完整迁移状态，检查界面返回和恢复生产。Android 分支解包 `assets/` 后在触屏尺寸 Chromium 下测试。Windows 嵌入资产由 PE 校验覆盖，另用独立 Web ZIP 复测桌面尺寸。四组均不访问真实玩家存档，不执行 Android 系统安装器或 Windows EXE。
+脚本先核验六个旧包的固定 SHA-256。对每个来源分别运行三个独立进程，创建测试档、升级、再次重启。旧版先接通断带、暂停，v2 另在沙盒中保留 854 台工厂，v2.1 还会保留已签约的委托。新版对比完整迁移状态，检查界面返回和恢复生产。Android 分支解包 `assets/` 后在触屏尺寸 Chromium 下测试。Windows 嵌入资产由 PE 校验覆盖，另用独立 Web ZIP 复测桌面尺寸。六组均不访问真实玩家存档，不执行 Android 系统安装器或 Windows EXE。
 
 ### Windows 临时配置复测
 
@@ -124,7 +124,7 @@ python3 -B tests/release.py dist
 
 默认输出目录为 `dist/`，也可设置 `FOUNDRY_DIST` 指向独立的空目录。每个版本使用专用目录，避免旧附件混入新发布。新版 Windows、Android、离线网页只有三个安装包，另附 `SHA256SUMS.txt`。网页包解压后从根目录的 `index.html` 进入。
 
-1. `tests/release.py --preflight` 检查游戏源目录，拒绝符号链接、敏感文件名、可识别的私钥头、PKCS12 标头、官网目录与演示视频，检查离线入口是否引用未入包资源、外部依赖、重复脚本或颠倒商会及仿真加载顺序。
+1. `tests/release.py --preflight` 检查游戏源目录，拒绝符号链接、敏感文件名、可识别的私钥头、PKCS12 标头、官网目录与演示视频，检查离线入口是否引用未入包资源、外部依赖、重复脚本或颠倒商会、船队及仿真加载顺序。
 2. `tools/release.sh` 将游戏资源复制到临时工作目录，三个包共用这一份输入。生成三个安装包的 SHA-256 清单。
 3. `tests/release.py` 复用平台检查器，对照当前 `web/` 内容核验发行包。Web 和 APK 核对准确的文件清单，Windows 核验 PE 中的资源路径和内容。Android 额外核对首次公开发行的签名证书。只有通过检查的文件会移入输出目录。
 4. 公开附件仅包含三个包和摘要文本。单独运行 `python3 -B tests/release.py dist` 会拒绝输出目录任何额外文件。需要 Android SDK Build Tools 验证 APK，验收时无需访问签名私钥或口令。

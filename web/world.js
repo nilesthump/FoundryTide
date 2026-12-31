@@ -317,6 +317,10 @@ class World {
     if(this.windowKey===id)return
     this.windowKey=id
     this.factory.clear();this.cargo.clear();this.base.clear()
+    // Only geometry owned by this stream is fixed until the next stream().
+    // Ships, landmarks, coast, cargo, selection and previews remain live.
+    const fixed=this.r.software?new WeakSet():null
+    const freeze=o=>{if(o.isMesh)fixed.add(o)}
     for(const marker of this.architecture)this.base.add(marker)
     for(const {ship} of this.ships)this.base.add(ship)
     const seen=new Set(),machines=[]
@@ -330,10 +334,12 @@ class World {
           this.tiles.set(k,floorMesh(region.floor,this.pad))
         }
         this.base.add(this.tiles.get(k))
+        fixed?.add(this.tiles.get(k))
       }
       for(const p of region.rocks){
         const rock=globalThis.Islands?Islands.deposit(p.item||'ore'):mineral()
         rock.position.set(p.x,0,p.z);this.base.add(rock)
+        if(fixed)rock.traverse(freeze)
       }
     }
     for(const [k,obj] of this.tiles)if(!seen.has(k)){obj.geometry.dispose();this.tiles.delete(k)}
@@ -382,9 +388,16 @@ class World {
         }
         mast.add(bulb);mast.position.set(m.x-.409,0,m.z-.407)
         this.base.add(mast)
+        if(fixed)mast.traverse(freeze)
+      }
+      if(fixed){
+        freeze(obj)
+        const moving=obj.children[obj.userData.moving]
+        for(const child of obj.children)if(child!==moving)child.traverse(freeze)
       }
       return {m,obj}
     })
+    if(fixed)this.r.setFixed(fixed)
     this.scene.updateMatrixWorld()
   }
   draw(s,dt,selected,hint,grid) {

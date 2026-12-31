@@ -18,6 +18,10 @@ PREVIOUS = {
         'Android.apk': 'b4b4e5a8de448be46cd6d48427f6dcf3b237000c1e6eea8e180f143737c767d7',
         'Web.zip': '1e92803161d113e5097dbb1b98aa74187d649b759561d8d0d73d64cd81bf9fa7',
     },
+    '2.1.0': {
+        'Android.apk': '8d71b9f27480c87cbebe2c0108e01d72a30533ab73e8d8f9685fe41c3d6ef2b9',
+        'Web.zip': 'b0a98b989192c4980ffbdaeb825a93b64c3a055c11552387ec61f1853887aa49',
+    },
     '2.0.0': {
         'Android.apk': '9af7e7ae669ef421c38fb5a5b671debe28622b10946767385a7080a058b03c1a',
         'Web.zip': '02fa1e566153227c071446a4b8f21e2ae6c15817c908bbf509e4ddd2121ab6ac',
@@ -42,7 +46,7 @@ def extract(archive, root):
 
 def run(pw, before, after):
     mobile = before.suffix == '.apk'
-    old_format = 1 if '1.0.0' in before.name else 2
+    old_format = 1 if '1.0.0' in before.name else 3 if '2.1.0' in before.name else 2
     with TemporaryDirectory() as tmp:
         base = Path(tmp).resolve()
         root = base / 'app'
@@ -79,10 +83,14 @@ def run(pw, before, after):
             if step == 0:
                 press('#pin')
                 press('#pause')
+                if old_format == 3:
+                    press('#exchange')
+                    press('#quote0')
+                    press('#sign')
                 saved[PRIMARY] = read(PRIMARY)
                 assert saved[PRIMARY]['state']['paused']
                 assert len(saved[PRIMARY]['state']['machines']) == 20
-                if old_format == 2:
+                if old_format >= 2:
                     press('#slot')
                     press('#pause')
                     saved[SANDBOX] = read(SANDBOX)
@@ -94,11 +102,13 @@ def run(pw, before, after):
                     if slot == SANDBOX:
                         press('#slot')
                     new = read(slot)
-                    assert old['version'] == old_format and new['version'] == 3
+                    assert old['version'] == old_format and new['version'] == 4
                     expected = page.evaluate('old=>FT.decode(JSON.stringify(old), old.at).state',old)
                     assert new['state'] == expected, f'{archive.name}: {slot} state differs'
                     for field in ('coins','paused','stage','tick','micros','work','recent'):
                         assert new['state'][field] == old['state'][field], field
+                    if old_format == 3:
+                        assert new['state']['commerce'] == old['state']['commerce']
                     if slot == SANDBOX:
                         press('#slot')
                 press('#menu')

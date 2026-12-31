@@ -16,15 +16,17 @@ function raster(g,transform,normal,mat,depth,W,H,rgba){
   const paint=mat.color
   for(let i=0;i<p.length;i+=9){
     const x=p[i],y=p[i+1],z=p[i+2]
-    const u=m[0]*x+m[4]*y+m[8]*z+m[12],v=m[1]*x+m[5]*y+m[9]*z+m[13]
     const x1=p[i+3]-x,y1=p[i+4]-y,z1=p[i+5]-z,x2=p[i+6]-x,y2=p[i+7]-y,z2=p[i+8]-z
     const ax=m[0]*x1+m[4]*y1+m[8]*z1,ay=m[1]*x1+m[5]*y1+m[9]*z1
     const bx=m[0]*x2+m[4]*y2+m[8]*z2,by=m[1]*x2+m[5]*y2+m[9]*z2
     const area=ax*by-ay*bx
     if(area>=-1e-6)continue
+    const u=m[0]*x+m[4]*y+m[8]*z+m[12]
     const left=max(0,ceil(u+min(0,ax,bx))), right=min(W-1,floor(u+max(0,ax,bx)))
+    if(right<left)continue
+    const v=m[1]*x+m[5]*y+m[9]*z+m[13]
     const top=max(0,ceil(v+min(0,ay,by))), bottom=min(H-1,floor(v+max(0,ay,by)))
-    if(right<left||bottom<top)continue
+    if(bottom<top)continue
     const d0=m[2]*x+m[6]*y+m[10]*z+m[14],az=m[2]*x1+m[6]*y1+m[10]*z1,bz=m[2]*x2+m[6]*y2+m[10]*z2
     const ia=1/area,ds=by*ia,dt=-ay*ia
     let red,green,blue
@@ -64,11 +66,19 @@ class TideRaster {
     this.lamp=new T.OrthographicCamera(-9,9,9,-9,1,65)
     this.size=640;this.shadows=new Float32Array(this.size**2)
   }
+  // World identifies the meshes that cannot change until its next rebuild.
+  // An unregistered scene (or setFixed(null)) uses the original full pass.
+  setFixed(meshes){
+    this.fixed=meshes
+    this.ready=false
+    if(!meshes)this.layer=null
+  }
   setPixelRatio(d){this.ratio=d}
   setSize(w,h){
     const f=min(this.ratio,1.6,sqrt(1250000/(w*h)))
     this.canvas.width=this.w=Math.round(w*f);this.canvas.height=this.h=Math.round(h*f)
     this.depth=new Float32Array(this.w*this.h)
+    this.layer=null;this.ready=false
   }
   pixels(camera,w,h){
     return new M().set(w/2,0,0,w/2-.5,0,-h/2,0,h/2-.5,0,0,1,0,0,0,0,1)
@@ -101,13 +111,42 @@ class TideRaster {
     const frame=ctx.getImageData(0,0,w,h),rgb=frame.data
     const transform=new M(),normal=new T.Matrix3()
     const frustum=new T.Frustum().setFromProjectionMatrix(new M().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    depth.fill(2);this.shadows.fill(2)
-    scene.traverseVisible(o=>{
-      if(!o.isMesh||o===sea||!frustum.intersectsObject(o))return
+    const fixed=this.fixed
+    const layer=fixed&&(this.layer||={
+      camera:new M(),light:new M(),color:new Uint32Array(depth.length),
+      depth:new Float32Array(depth.length),shadow:new Float32Array(N*N)
+    })
+    const draw=o=>{
       normal.getNormalMatrix(o.matrixWorld)
       raster(o.geometry,transform.multiplyMatrices(matrix,o.matrixWorld),normal,o.material,depth,w,h,rgb)
       if(o.castShadow)raster(o.geometry,transform.multiplyMatrices(light,o.matrixWorld),normal,o.material,this.shadows,N,N,null)
-    })
+    }
+    // Restore base colors only where the fixed pass wrote depth, never the
+    // old background. Dynamic geometry competes at the original depth in
+    // both projections, so moving shadows affect fixed receivers and vice versa.
+    const words=layer&&new Uint32Array(rgb.buffer,rgb.byteOffset,depth.length)
+    const hit=layer&&this.ready&&layer.camera.equals(matrix)&&layer.light.equals(light)
+    if(hit){
+      depth.set(layer.depth);this.shadows.set(layer.shadow)
+      for(let i=0;i<depth.length;i++)if(depth[i]!==2)words[i]=layer.color[i]
+      scene.traverseVisible(o=>{
+        if(o.isMesh&&o!==sea&&!fixed.has(o)&&frustum.intersectsObject(o))draw(o)
+      })
+    }else{
+      depth.fill(2);this.shadows.fill(2)
+      const moving=[]
+      scene.traverseVisible(o=>{
+        if(!o.isMesh||o===sea||!frustum.intersectsObject(o))return
+        if(layer&&!fixed.has(o))moving.push(o)
+        else draw(o)
+      })
+      if(layer){
+        layer.camera.copy(matrix);layer.light.copy(light)
+        layer.color.set(words);layer.depth.set(depth);layer.shadow.set(this.shadows)
+        this.ready=true
+        for(const o of moving)draw(o)
+      }
+    }
     const m=light.multiply(inverse).elements
     const a=inverse.elements
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
