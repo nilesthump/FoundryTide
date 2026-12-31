@@ -144,15 +144,18 @@ def emulator(work):
     with log.open("wb") as output:
         device = subprocess.Popen(["emulator", "-avd", "foundry-ci", "-port", str(PORT),
                                    "-no-window", "-no-boot-anim", "-no-snapshot", "-no-audio",
-                                   "-gpu", "swiftshader", "-accel", "on", "-cores", "2", "-memory", "2048",
+                                   "-gpu", "swiftshader", "-accel", "on", "-cores", "2", "-memory", "4096",
                                    "-camera-back", "none", "-camera-front", "none"],
                                   env=env, stdout=output, stderr=subprocess.STDOUT)
     try:
         yield device
     except Exception:
-        print(log.read_text(errors="replace")[-3200:], flush=True)
+        print("\n".join(line for line in log.read_text(errors="replace").splitlines()
+                        if "ERROR" in line or "WARNING" in line)[-2000:], flush=True)
         try:
-            adb("logcat", "-d", "FT_SMOKE:I", "AndroidRuntime:E",
+            adb("shell", "dumpsys", "activity", "exit-info", PACKAGE, timeout=10)
+            adb("logcat", "-d", "-b", "crash", "-t", "64", timeout=10)
+            adb("logcat", "-d", "FT_SMOKE:I", "AndroidRuntime:E", "lowmemorykiller:I", "lmkd:I",
                 "chromium:W", "WebViewFactory:I", "ActivityManager:W", "*:S", timeout=10)
             focus_info()
         except subprocess.SubprocessError:
@@ -190,6 +193,7 @@ def wait_boot(device):
 
 def await_probe(phase):
     deadline = time.monotonic() + 75
+    check_alive = time.monotonic() + 8
     while time.monotonic() < deadline:
         entries = adb("logcat", "-d", "-v", "raw", "FT_SMOKE:I", "*:S", output=True, timeout=10)
         if "FAIL" in entries:
@@ -198,6 +202,10 @@ def await_probe(phase):
         if match:
             print(match[0], flush=True)
             return match[2]
+        if time.monotonic() >= check_alive:
+            if not adb("shell", "pidof " + PACKAGE + " || true", output=True, timeout=10).strip():
+                raise RuntimeError("Process ended before " + phase)
+            check_alive = time.monotonic() + 8
         time.sleep(1)
     raise RuntimeError("Missing marker for " + phase)
 
