@@ -74,7 +74,7 @@
     ctx.fillStyle='#085c8a';ctx.fillRect(0,0,w,h);
     if(abs(det)<.00001){ctx.restore();return}
     ctx.setTransform(a,b,c,d,o.x,o.y);
-    ctx.drawImage(shelf,.5,1,21,21);
+    for(const r of FT.regions)ctx.drawImage(shelf,r.x-10.5,r.z-10,21,21);
     const ux=w*.5-o.x,uy=h*.5-o.y;
     const cx=(ux*d-uy*c)/det,cz=(uy*a-ux*b)/det;
     const dx=(w*abs(d)+h*abs(c))*.5/abs(det), dz=(h*abs(a)+w*abs(b))*.5/abs(det);
@@ -83,7 +83,10 @@
     for(let i=Math.floor((left-driftX)/8)*8+driftX;i<right;i+=8) {
       for(let j=Math.floor((top-driftZ)/8)*8+driftZ;j<bottom;j+=8)ctx.drawImage(waves,i,j,8,8);
     }
-    foam(ctx,t);
+    for(const r of FT.regions){
+      if(r.x<left-6||r.x>right+6||r.z<top-6||r.z>bottom+6)continue
+      ctx.save();ctx.translate(r.x-11,r.z-11);foam(ctx,t);ctx.restore()
+    }
     // Group all whitecaps into three paths. Thin distant glints are sampled more sparsely.
     const step=max(1,Math.ceil(Math.sqrt(dx*dz/136)));
     const paths=[new Path2D(),new Path2D(),new Path2D()];

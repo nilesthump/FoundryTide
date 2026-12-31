@@ -16,6 +16,7 @@ mkdir -p "$output"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 icon="$root/native/icon.svg"
+version="$(python3 tools/native-check.py --version)"
 
 if [[ "$mode" != android ]]; then
     w="$work/windows"
@@ -29,9 +30,9 @@ if [[ "$mode" != android ]]; then
         go test -buildvcs=false -v .
         GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath \
             -ldflags="-s -w -H=windowsgui" -o FoundryTide.exe .
-        zip -qX "$work/FoundryTide-1.0.0-Windows-x64.zip" FoundryTide.exe README.txt
+        zip -qX "$work/FoundryTide-${version}-Windows-x64.zip" FoundryTide.exe README.txt
     )
-    win="$work/FoundryTide-1.0.0-Windows-x64.zip"
+    win="$work/FoundryTide-${version}-Windows-x64.zip"
     python3 tools/native-check.py "$win" "$web"
     mv "$win" "$output/"
 fi
@@ -69,7 +70,7 @@ with ZipFile(work/"unsigned.apk", "a", ZIP_DEFLATED) as z:
                     compress_type=ZIP_STORED if media else ZIP_DEFLATED)
 PY
     "$ANDROID_TOOLS/zipalign" -f 4 "$a/unsigned.apk" "$a/aligned.apk"
-    apk="$work/FoundryTide-1.0.0-Android.apk"
+    apk="$work/FoundryTide-${version}-Android.apk"
     "$ANDROID_TOOLS/apksigner" sign --ks "$FOUNDRY_SIGNING_KEY" --ks-key-alias foundry \
         --ks-pass env:FOUNDRY_KEY_PASS --v4-signing-enabled false --out "$apk" "$a/aligned.apk"
     python3 tools/native-check.py "$apk" "$web"

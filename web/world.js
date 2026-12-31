@@ -48,7 +48,8 @@ function water(){
     float hash(vec2 p){return fract(sin(dot(p,vec2(41.7,289.1)))*43758.54);}
     void main(){
       float t=clock*.54;
-      vec2 k=p-vec2(11.,11.5);
+      vec2 centers=vec2(11.+clamp(floor((p.x+5.)/32.),0.,3.)*32.,p.y<33.?12.:(p.y<76.?54.:99.));
+      vec2 k=p-(centers.x<12.&&centers.y<13.?vec2(11.,11.5):centers);
       float coast=length(max(abs(k)-vec2(4.5,4.),0.));
       float h=sin(p.y*3.2+p.x*1.3+t*2.)+.52*sin(p.x*4.-p.y+t*1.5)+.35*sin(p.y*8.+t);
       float f=clamp(.98-coast*.19+h*.048,0.,1.);
@@ -63,26 +64,66 @@ function water(){
       c+=vec3(.26,.22,.18)*(1.-smoothstep(.015,.064,abs(coast-.22-.065*h)));
       gl_FragColor=vec4(c,1.);
     }`})
-  const mesh=new T.Mesh(new T.PlaneGeometry(180,180),m)
-  mesh.rotation.x=-Q; mesh.position.set(11,-.42,11.5)
+  const mesh=new T.Mesh(new T.PlaneGeometry(440,440),m)
+  mesh.rotation.x=-Q; mesh.position.set(64,-.42,64)
   return mesh
 }
-function deck(b,x,z,faces) {
-  const tint=[0xc1ccca,0xc6cfcb,0xbccbc9,0xbfcac8][(x*13+z*7)%4]
-  b.box(x,-.29,z,1,.51,1,0x395667)
-  b.box(x,-.045,z,.989,.09,.989,tint,.014)
-  for(const i of [-1,1])for(const j of [-1,1])b.box(x+.427*i,.001,z+.427*j,.034,.004,.034,0x879fa1)
-  for(const d of faces) b.local(new T.Matrix4().makeTranslation(x,0,z).multiply(new T.Matrix4().makeRotationY(-Q*d)),()=>{
+function deck(b,tint) {
+  b.box(0,-.29,0,1,.51,1,0x395667)
+  b.box(0,-.045,0,.989,.09,.989,tint,.014)
+  for(const i of [-1,1])for(const j of [-1,1])b.box(.427*i,.001,.427*j,.034,.004,.034,0x879fa1)
+}
+function rim(b,d,bollards){
+  b.yaw(-Q*d,()=>{
     b.box(.488,-.13,0,.061,.31,.99,steel,.007)
     b.box(.497,-.211,0,.072,.074,.996,gold)
     b.box(.433,.024,0,.102,.052,.98,0xfff4cd,.01)
     for(let i=-1;i<=1;i++) b.box(.432,.052,i*.29,.104,.01,.13,dark,0,0,.23)
     b.box(.525,-.24,0,.112,.399,.18,dark,.02)
-    if((x+z)%3===1){
+    if(bollards){
       b.drum(.393,.11,0,.075,.21,dark,8)
       b.drum(.393,.222,0,.085,.047,0xffa520,8)
     }
   })
+}
+// Four deck tints and eight edge variants cover every shoreline. Assemble
+// them in a single non-indexed sector mesh for both WebGL and TideRaster.
+let decks,rims
+function floorMesh(cells,pad){
+  if(!decks){
+    decks=[0xc1ccca,0xc6cfcb,0xbccbc9,0xbfcac8].map(tint=>Models.bake(b=>deck(b,tint)))
+    rims=Array.from({length:8},(_,i)=>Models.bake(b=>rim(b,i%4,i>=4)))
+  }
+  const parts=[]
+  let size=0
+  function add(tile,x,z){
+    const data=tile.geometry.attributes
+    parts.push({data,x,z})
+    size+=data.position.array.length
+  }
+  for(const i of cells){
+    const x=i%256,z=i>>8,bollards=(x+z)%3===1
+    add(decks[(x*13+z*7)%4],x,z)
+    for(let d=0;d<4;d++){
+      if(!pad.has(i+D[d][0]+256*D[d][1]))add(rims[d+(bollards?4:0)],x,z)
+    }
+  }
+  const mesh=decks[0].clone(false)
+  mesh.geometry=new T.BufferGeometry()
+  for(const name of ['position','normal','color']){
+    const array=new Float32Array(size)
+    let offset=0
+    for(const {data,x,z} of parts){
+      const source=data[name].array
+      array.set(source,offset)
+      if(name==='position')for(let p=offset;p<offset+source.length;p+=3){
+        array[p]+=x;array[p+2]+=z
+      }
+      offset+=source.length
+    }
+    mesh.geometry.setAttribute(name,new T.BufferAttribute(array,3))
+  }
+  return mesh
 }
 function mineral(){
   return asset('rock',b=>{
@@ -119,7 +160,7 @@ class World {
     this.sun=lights(this.scene,true)
     this.sea=water();this.coast=Coast.build()
     this.base=new T.Group();this.factory=new T.Group();this.cargo=new T.Group()
-    this.grid=new T.GridHelper(24,24,0xb0fffa,0xffffff);this.grid.position.set(11.5,.017,11.5)
+    this.grid=new T.GridHelper(FT.SIDE,FT.SIDE,0xb0fffa,0xffffff);this.grid.position.set((FT.SIDE-1)/2,.017,(FT.SIDE-1)/2)
     this.grid.material.transparent=true;this.grid.material.opacity=.28;this.grid.material.depthWrite=false
     this.mark=reticle();this.hint=reticle();this.mark.visible=this.hint.visible=false
     this.scene.add(this.base,this.factory,this.cargo,this.sea,this.coast,this.mark,this.hint,this.grid)
@@ -139,7 +180,8 @@ class World {
     const half=this.span/this.zoom/2
     const offset=h<540?.015:h>w?-.055:.02
     Object.assign(cam,{left:-half*w/h,right:half*w/h,top:half*(1-offset*2),bottom:-half*(1+offset*2)})
-    cam.position.copy(this.target).add(new V(17*sin(this.angle),14,17*cos(this.angle)))
+    cam.near=.05;cam.far=320
+    cam.position.copy(this.target).add(new V(85*sin(this.angle),70,85*cos(this.angle)))
     cam.lookAt(this.target);cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.sun.position.copy(this.target).add(new V(-10,20,8));this.sun.target.position.copy(this.target)
     const range=clamp(half*1.9,6,21)
@@ -153,12 +195,19 @@ class World {
   turn(){this.rot=(this.rot+1)%4;this.angle=.364+this.rot*Q;this.view()}
   scale(factor,x=innerWidth/2,y=innerHeight/2) {
     const old=this.ground(x,y)
-    this.zoom=clamp(this.zoom*factor,.38,3.1);this.view()
+    this.zoom=clamp(this.zoom*factor,.29,3.1);this.view()
     this.shift(old.sub(this.ground(x,y)))
   }
   shift(v) {
     this.target.add(v)
-    this.target.x=clamp(this.target.x,0,23);this.target.z=clamp(this.target.z,0,23);this.view()
+    this.target.x=clamp(this.target.x,0,FT.SIDE-1);this.target.z=clamp(this.target.z,0,FT.SIDE-1);this.view()
+  }
+  district(){
+    return FT.regions.reduce((a,b)=>Math.hypot(a.x-this.target.x,a.z-this.target.z)<Math.hypot(b.x-this.target.x,b.z-this.target.z)?a:b)
+  }
+  focus(r,zoom=.85){
+    this.zoom=zoom
+    this.center(r.x,r.z)
   }
   ground(x,y) {
     this.ray.setFromCamera({x:2*x/innerWidth-1,y:1-2*y/innerHeight},this.camera)
@@ -180,34 +229,119 @@ class World {
     const p=new V(x,y,z).project(this.camera)
     return {x:(p.x+1)*innerWidth/2,y:(1-p.y)*innerHeight/2}
   }
-  rebuild(s) {
-    this.factory.clear();this.cargo.clear();this.base.clear()
-    if(this.floor)this.floor.geometry.dispose()
-    const pad=new Set(),key=(x,z)=>x+z*100
-    for(let x=7;x<=15;x++)for(let z=8;z<=15;z++)pad.add(key(x,z))
-    for(const m of s.machines)pad.add(key(m.x,m.z))
-    for(const p of FT.deposits) {
-      if(FT.get(s,p.x,p.z))continue
-      const rocks=mineral();rocks.position.set(p.x,0,p.z);this.base.add(rocks)
-    }
-    this.floor=Models.bake(b=>{
-      for(const i of pad) {
-        const x=i%100,z=Math.floor(i/100)
-        deck(b,x,z,[0,1,2,3].filter(d=>!pad.has(key(x+D[d][0],z+D[d][1]))))
+  clearPlan(){
+    if(!this.plan)return
+    this.scene.remove(this.plan);this.plan.geometry.dispose();this.plan=null
+  }
+  preview(tiles){
+    this.clearPlan()
+    if(!tiles?.length)return
+    this.plan=Models.bake(b=>{
+      for(const {x,z,dir} of tiles){
+        b.box(x,.082,z,.88,.045,.88,0x50dfc6)
+        if(dir!=null)b.box(x+D[dir][0]*.31,.12,z+D[dir][1]*.31,.18,.05,.18,gold)
       }
     })
-    this.base.add(this.floor)
+    this.scene.add(this.plan)
+  }
+  rebuild(s){
+    this.factory.clear();this.cargo.clear();this.base.clear()
+    this.state=s
+    this.tiles ||= new Map()
+    const previous=this.pad
+    // Cell and chunk keys are independent of the previous 24-cell world.
+    const key=(x,z)=>x+z*256
+    const pad=this.pad=new Set()
+    for(const r of FT.regions)for(let x=r.x-4;x<=r.x+4;x++)for(let z=r.z-3;z<=r.z+4;z++){
+      if(!FT.resource(x,z))pad.add(key(x,z))
+    }
+    for(const m of s.machines)pad.add(key(m.x,m.z))
+    // A shoreline can change on either side of a sector border. Invalidate
+    // only the edited cells and their four neighbours, even across that seam.
+    if(previous){
+      const invalidate=(x,z)=>{
+        const k=(x>>3)+32*(z>>3),obj=this.tiles.get(k)
+        if(obj){obj.geometry.dispose();this.tiles.delete(k)}
+      }
+      const changed=(a,b)=>{
+        for(const i of a)if(!b.has(i)){
+          const x=i%256,z=i>>8
+          invalidate(x,z)
+          for(const [dx,dz] of D)invalidate(x+dx,z+dz)
+        }
+      }
+      changed(previous,pad);changed(pad,previous)
+    }
+    this.sectors=new Map()
+    const sector=(x,z)=>{
+      const k=(x>>3)+32*(z>>3)
+      if(!this.sectors.has(k))this.sectors.set(k,{floor:[],machines:[],rocks:[]})
+      return this.sectors.get(k)
+    }
+    for(const i of pad)sector(i%256,i>>8).floor.push(i)
+    for(const p of FT.deposits)if(!FT.get(s,p.x,p.z))sector(p.x,p.z).rocks.push(p)
+    for(const m of s.machines)sector(m.x,m.z).machines.push(m)
+    this.architecture=[];this.ships=[]
+    if(globalThis.Islands){
+      for(const r of FT.regions){
+        const x=r.x+7,z=r.z-3
+        if(FT.deposits.some(p=>Math.hypot(x-p.x,z-p.z)<1.8)||s.machines.some(m=>Math.hypot(m.x-x,m.z-z)<1.95))continue
+        const obj=Islands.build(r.id%4)
+        obj.position.set(x,this.sea.position.y,z);this.architecture.push(obj)
+      }
+      for(const route of FT.routes(s)){
+        if(!route.sender||!route.receiver)continue
+        const ship=Islands.ship()
+        this.ships.push({route,ship})
+      }
+    }
+    this.obstacles=this.architecture.map(o=>({x:o.position.x,z:o.position.z,clearance:1.95}))
     for(const obj of this.coast.children)if(obj.userData.radius) {
       obj.visible=!s.machines.some(m=>Math.hypot(m.x-obj.position.x,m.z-obj.position.z)<obj.userData.radius+.75)
+      if(obj.visible)this.obstacles.push({x:obj.position.x,z:obj.position.z,clearance:obj.userData.radius+.85})
     }
-    this.entries=s.machines.map(m=>{
+    this.windowKey=''
+    this.stream(s)
+  }
+  stream(s){
+    // Only instantiate the viewport plus a margin of one cell and half a sector.
+    const half=this.camera.top-this.camera.bottom,wide=this.camera.right
+    const a=Math.abs(cos(this.angle)),b=Math.abs(sin(this.angle))
+    const dx=a*wide+b*half*.96+2,dz=b*wide+a*half*.96+2
+    const xa=max(0,(this.target.x-dx)>>3),xb=min(15,(this.target.x+dx)>>3)
+    const za=max(0,(this.target.z-dz)>>3),zb=min(15,(this.target.z+dz)>>3)
+    const id=[xa,xb,za,zb].join('/')
+    if(this.windowKey===id)return
+    this.windowKey=id
+    this.factory.clear();this.cargo.clear();this.base.clear()
+    for(const marker of this.architecture)this.base.add(marker)
+    for(const {ship} of this.ships)this.base.add(ship)
+    const seen=new Set(),machines=[]
+    for(let u=xa;u<=xb;u++)for(let v=za;v<=zb;v++){
+      const k=u+32*v,region=this.sectors.get(k)
+      if(!region)continue
+      machines.push(...region.machines)
+      if(region.floor.length){
+        seen.add(k)
+        if(!this.tiles.has(k)){
+          this.tiles.set(k,floorMesh(region.floor,this.pad))
+        }
+        this.base.add(this.tiles.get(k))
+      }
+      for(const p of region.rocks){
+        const rock=globalThis.Islands?Islands.deposit(p.item||'ore'):mineral()
+        rock.position.set(p.x,0,p.z);this.base.add(rock)
+      }
+    }
+    for(const [k,obj] of this.tiles)if(!seen.has(k)){obj.geometry.dispose();this.tiles.delete(k)}
+    this.entries=machines.map(m=>{
       const ports=FT.ports(s,m)
       const obj=m.type==='belt'?belt(ports.inputs,m.dir):Models.machine(m.type)
       if(m.type!=='belt')obj.rotation.y=-Q*m.dir
       obj.position.set(m.x,0,m.z);obj.userData.cell={x:m.x,z:m.z}
       this.factory.add(obj)
       // Couplers meet at one edge. The upstream object owns each bridge.
-      if(m.type!=='hub'&&m.type!=='power'){
+      if(!['hub','power','sender'].includes(m.type)){
         const exits=m.type==='splitter'?[m.dir,(m.dir+1)%4,(m.dir+3)%4]:[m.dir]
         for(const d of exits){
           const linked=ports.outputs.includes(d)
@@ -236,7 +370,26 @@ class World {
   draw(s,dt,selected,hint,grid) {
     const t=this.time+=s.paused?0:dt
     this.sea.material.uniforms.clock.value=t
+    this.stream(s)
     Coast.animate(this.coast,t)
+    if(globalThis.Islands){
+      for(const o of this.architecture)Islands.animate(o,t)
+      for(const {route,ship} of this.ships){
+        const a=route.sender,b=route.receiver,dx=b.x-a.x,dz=b.z-a.z
+        const travel=max(5,Math.hypot(dx,dz)/2.8)
+        const phase=(s.tick*.25+s.micros/1e6+route.channel*2.3)%(2*travel)/travel
+        const f=phase>1?2-phase:phase
+        const x=a.x+dx*f,z=a.z+dz*f
+        ship.position.set(x,this.sea.position.y,z)
+        ship.rotation.y=-Math.atan2(dz,dx)+(phase>1?PI:0)
+        ship.visible=!this.obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<o.clearance**2)
+        for(let j=-1;ship.visible&&j<=1;j++)for(let i=-1;i<=1;i++){
+          const cx=Math.round(x)+i,cz=Math.round(z)+j
+          if(this.pad.has(cx+256*cz)||FT.resource(cx,cz)){ship.visible=false;break}
+        }
+        if(ship.visible)Islands.animate(ship,t)
+      }
+    }
     this.grid.visible=grid
     for(const [o,p] of [[this.hint,hint],[this.mark,selected]]) {
       o.visible=!!p

@@ -13,7 +13,7 @@ function fill(kind) {
     const type=kind==='factory'?(x%4?'press':'power'):
       kind==='splitter'?'splitter':kind==='drain'&&x===23?'hub':'belt'
     const m={x,z,type,level:1,dir:0,from:2,item:null,age:0,progress:0,accept:0,send:0,
-      buffer:{ore:0,ingot:0,gear:0,wire:0,core:0}}
+      channel:0,buffer:type==='press'?{ingot:0}:{}}
     if(type==='belt'||type==='splitter') {
       m.item='ore'; m.age=4; m.progress=1
     } else if(type==='press') {
@@ -64,13 +64,13 @@ test('持续运转 8 小时，一次恢复与多次读取逐项一致',t=>{
 test('拒绝无效导入，不覆盖运行中的状态',()=>{
   const s=F.create()
   const saved=F.encode(s,now)
-  for(const bad of [null,false,{},0,'','null','[1]','{','x'.repeat(4*1024*1024),
+  for(const bad of [null,false,{},0,'','null','[1]','{','x'.repeat(16*1024*1024),
     saved.replace('"coins":250','"coins":1e500'),saved.replace('"ore":0','"ore":0,"__proto__":{}'),
     saved.replace('"paused":false','"paused":1'),saved.replace('"at":'+now,'"at":null'),
     saved.replace('"recent":[]','"recent":[1]'),saved.replace('"tick":0','"tick":0.01'),
     saved.replace('"work":0','"work":1000000'),saved.replace('"send":0','"send":2'),
     saved.replace('"type":"miner"','"type":"constructor"'),
-    saved.replace('"stage":0','"stage":7'),saved.replace('"version":1','"version":999')]) {
+    saved.replace('"stage":0','"stage":-1'),saved.replace('"version":2','"version":999')]) {
     assert.throws(()=>F.decode(bad,now),/存档损坏或版本不兼容/)
     assert.equal(saved,F.encode(s,now))
   }
@@ -95,7 +95,7 @@ test('休眠队列与每步重建全图的结果一致，逆向遍历也不改�
   }
 })
 
-test('全图闭环 288 件持续运动，周期跳过与逐步运送一致',t=>{
+test('24×24 闭环 288 件持续运动，周期跳过与逐步运送一致',t=>{
   const data=JSON.parse(fill('belt')), path=[]
   // Hamiltonian cycle through all 576 grid positions.
   for(let z=0;z<24;z++) for(let i=1;i<=23;i++) path.push([z%2?24-i:i,z])
@@ -144,4 +144,38 @@ test('长时间周期跳过，限时订单、分流指针和电力余量都与�
   F.advance(s,.099)
   assert.deepEqual(fast.state,s)
   assert.ok(F.order(s).ready)
+})
+
+test('128×128 满格仓储，紧凑保存、超过 4 MiB 的旧结构导入及边界校验',t=>{
+  const s=F.create()
+  for(const m of [...s.machines])assert.ok(F.remove(s,m.x,m.z).ok)
+  const initial=s.coins
+  // Synthetic funds isolate occupancy and serialization from early-game budgeting.
+  s.coins=1e8
+  for(let i=0;i<128*128;i++){
+    const x=i%128,z=i>>7
+    assert.ok(F.place(s,x,z,'belt',0).ok)
+    const m=F.get(s,x,z)
+    m.item='copperOre';m.age=4;m.progress=1
+  }
+  assert.equal(F.place(s,127,127,'belt',0).ok,false)
+  assert.equal(F.place(s,128,127,'belt',0).ok,false)
+  assert.ok(s.coins>initial)
+  const save=F.encode(s,0)
+  const uncompressed=JSON.stringify({version:F.VERSION,at:0,state:s},null,2)
+  t.diagnostic('16384 台紧凑快照 '+save.length+' 字符，展开对象 '+uncompressed.length+' 字符')
+  assert.ok(save.length<1e6)
+  assert.ok(uncompressed.length>4*1024*1024)
+  const start=performance.now()
+  const large=F.decode(uncompressed,0)
+  assert.equal(F.encode(large.state,0),save)
+  const compact=F.decode(save,8*3600*1000)
+  t.diagnostic('满格校验、读档和八小时补算 '+(performance.now()-start).toFixed(1)+' ms')
+  assert.equal(compact.state.machines.length,16384)
+  assert.equal(compact.state.tick,115200)
+  assert.equal(compact.state.machines.filter(m=>m.item).length,16384)
+  assert.equal(compact.coins,0)
+  const bad=JSON.parse(save)
+  bad.state.machines[5][0]='constructor'
+  assert.throws(()=>F.decode(JSON.stringify(bad),0))
 })

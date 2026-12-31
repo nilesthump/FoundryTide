@@ -2,16 +2,30 @@
 const assert = require('node:assert/strict');
 global.THREE = require('../web/vendor/three.min.js');
 require('../web/models.js');
-const machines = ['miner', 'furnace', 'press', 'coil', 'assembler', 'hub', 'power', 'splitter'];
-const items = ['ore', 'ingot', 'gear', 'wire', 'core'];
+const machines = ['miner', 'furnace', 'press', 'coil', 'assembler', 'hub', 'power', 'splitter',
+  'smelter','kiln','refinery','etcher','solar','motor','battery','lab','turbine','shipyard','sender','receiver'];
+const items = ['ore', 'ingot', 'gear', 'wire', 'core','copperOre','sand','oil','copper','glass','plastic','circuit',
+  'panel','motor','cell','chip','engine','vessel'];
+const F = require('../web/sim.js');
+const fs = require('node:fs');
+const path = require('node:path');
+assert.deepEqual(machines.concat('belt').sort(), Object.keys(F.types).sort(), 'every machine must have a model');
+assert.deepEqual(items.slice().sort(), Object.keys(F.items).sort(), 'every item must have a model');
+assert.notEqual(Models.machine('motor').children[0].geometry,Models.item('motor').children[0].geometry);
+for(const id of [...machines,'belt',...items.map(k=>F.types[k]?'item-'+k:k)]){
+  const bytes=fs.readFileSync(path.join(__dirname,'../web/icons',id+'.png'));
+  assert.ok(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),id);
+  assert.equal(bytes.readUInt32BE(16),128,id);
+  assert.equal(bytes.readUInt32BE(20),128,id);
+  assert.equal(bytes[25],6,id+' must have an alpha channel');
+}
 const box = new THREE.Box3(), size = new THREE.Vector3();
 const assets = new Set();
 const transform = group => {
   group.updateMatrixWorld();
   return group.children.map(o => o.matrix.elements.slice());
 };
-for (const kind of machines.concat(items)) {
-  const isMachine = machines.includes(kind);
+for (const [isMachine, kinds] of [[true,machines],[false,items]]) for(const kind of kinds) {
   const create = () => (isMachine ? Models.machine : Models.item)(kind);
   const model = create(), copy = create();
   assert.ok(model.isGroup && model.children.length, kind);

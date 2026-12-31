@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐铸造 · 模型验收</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:2rem auto;padding:0 1rem;max-width:1220px;background:#0e2538;color:#f4f4df;font:16px/1.45 system-ui,sans-serif}
+  h1,h2{margin:1.25em 0 .5em}p,small{color:#b7d1de}
+  section{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:10px}
+  a{display:block;padding:10px 0 13px;color:inherit;background:#163a50;border:1px solid #35596b;border-radius:10px;text-decoration:none;text-align:center}
+  a:hover,a:focus-visible{background:#234d62;outline:2px solid #59ecce}
+  canvas,small{display:block;margin:auto}
+  canvas{max-width:100%;height:auto}
+</style>
+<body>
+<h1>潮汐铸造 · 模型验收</h1>
+<p>使用当前目录中的实机模型与灯光。点选缩略图可导出 128 × 128 透明 PNG。传送带依邻格拼装，须在实际产线上检查。</p>
+<script src="../web/vendor/three.min.js"></script>
+<script src="../web/catalog.js"></script>
+<script src="../web/sim.js"></script>
+<script src="../web/models.js"></script>
+<script src="../web/islands.js"></script>
+<script>
+'use strict'
+const T=THREE
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
+renderer.setSize(256,256,false)
+renderer.setClearColor(0,0)
+const scene=new T.Scene()
+const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
+const sun=new T.DirectionalLight(0xffedd6,2.1)
+sun.position.set(-5,10,4)
+scene.add(new T.HemisphereLight(0xfff7ee,0xc3d6f2,1.85),sun)
+
+function section(title){
+  const h=document.createElement('h2'),grid=document.createElement('section')
+  h.textContent=title
+  document.body.append(h,grid)
+  return grid
+}
+function icon(grid,obj,id,name){
+  const center=new T.Box3().setFromObject(obj,true).getCenter(new T.Vector3())
+  scene.add(obj)
+  obj.updateMatrixWorld(true)
+  camera.position.copy(center).add(new T.Vector3(6,12,16))
+  camera.lookAt(center)
+  camera.updateMatrixWorld()
+  camera.left=camera.bottom=-1
+  camera.top=camera.right=1
+  camera.updateProjectionMatrix()
+  // Fit projected vertices so irregular silhouettes retain a uniform margin.
+  const projection=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+  const bounds=new T.Box3(),v=new T.Vector3()
+  obj.traverse(mesh=>{
+    if(!mesh.isMesh)return
+    const p=mesh.geometry.attributes.position,m=projection.clone().multiply(mesh.matrixWorld)
+    for(let i=0;i<p.count;i++)bounds.expandByPoint(v.fromBufferAttribute(p,i).applyMatrix4(m))
+  })
+  const {x,y}=bounds.getCenter(new T.Vector3())
+  const size=bounds.getSize(new T.Vector3()),radius=Math.max(size.x,size.y)*.565
+  camera.left=x-radius
+  camera.right=x+radius
+  camera.bottom=y-radius
+  camera.top=y+radius
+  camera.updateProjectionMatrix()
+  renderer.render(scene,camera)
+  const anchor=document.createElement('a'),canvas=document.createElement('canvas'),label=document.createElement('small')
+  canvas.width=canvas.height=128
+  canvas.getContext('2d').drawImage(renderer.domElement,0,0,128,128)
+  label.textContent=anchor.download=id+'.png'
+  anchor.href=canvas.toDataURL('image/png')
+  anchor.append(canvas,document.createTextNode(name),label)
+  grid.append(anchor)
+  scene.remove(obj)
+}
+const machines=section('设备')
+for(const [id,{name}] of Object.entries(FT.types)){
+  if(id!=='belt')icon(machines,Models.machine(id),id,name)
+}
+const items=section('货物')
+for(const [id,{name}] of Object.entries(FT.items)){
+  icon(items,Models.item(id),FT.types[id]?'item-'+id:id,name)
+}
+const islands=section('海上地标与船舶')
+Islands.kinds.forEach((kind,i)=>icon(islands,Islands.build(kind),kind,['灯塔','吊机','雷达','钻井塔'][i]))
+icon(islands,Islands.ship(),'freighter','集装箱船')
+const beds=section('海床资源')
+for(const id of new Set(FT.deposits.map(d=>d.item)))icon(beds,Islands.deposit(id),'deposit-'+id,FT.items[id].name)
+Islands.dispose()
+Models.dispose()
+renderer.dispose()
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONDONTWRITEBYTECODE=1
+node --test tests/*.test.js
+node tests/soak.js
+python3 tools/seed.py --check
+python3 tools/pages.py
+python3 tests/release.py --preflight
+(cd native/windows && go test -buildvcs=false ./...)
+if [[ "${1:-}" == "--browser" ]]; then
+  FT_CPU=1 python3 tests/ui.py
+  python3 tests/expansion.py
+  python3 tests/portal.py
+fi

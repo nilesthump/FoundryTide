@@ -1,4 +1,4 @@
-// Reproducible walkthroughs with realistic delays between player actions.
+// Reproducible introductory walkthroughs with realistic delays between player actions.
 const F=require('../web/sim.js')
 const assert=require('node:assert/strict')
 let seed=6456, restores=0, pauses=0
@@ -31,7 +31,8 @@ for(let run=0;run<250;run++) {
     }
     assert.ok(F.claim(s).ok,JSON.stringify({run,stage,order:F.order(s)}))
   }
-  assert.equal(F.order(s).complete,true)
+  assert.equal(F.order(s).number,7)
+  assert.equal(F.order(s).item,'copperOre')
 }
 console.log({walkthroughs:250,restores,pauses})
 

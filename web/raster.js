@@ -88,8 +88,8 @@ class TideRaster {
     paintSea(ctx,w,h,sea.material.uniforms.clock.value,project)
     if(scene.children.some(o=>o.isGridHelper&&o.visible)){
       ctx.strokeStyle='#e0ffff55';ctx.lineWidth=1;ctx.beginPath()
-      for(let i=0;i<=24;i++)for(let f=0;f<2;f++){
-        const a=f?project(i-.5,-.5,0):project(-.5,i-.5,0),b=f?project(i-.5,23.5,0):project(23.5,i-.5,0)
+      for(let i=0;i<=FT.SIDE;i++)for(let f=0;f<2;f++){
+        const a=f?project(i-.5,-.5,0):project(-.5,i-.5,0),b=f?project(i-.5,FT.SIDE-.5,0):project(FT.SIDE-.5,i-.5,0)
         ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
       }
       ctx.stroke()

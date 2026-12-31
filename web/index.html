@@ -6,12 +6,13 @@
 <meta name="theme-color" content="#12364a">
 <title>潮汐铸造 · Foundry Tide</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2.0.0">
+<link rel="stylesheet" href="industry.css?v=2.0.0">
 </head>
 <body>
 <canvas id="view" aria-label="海上工厂三维建造区"></canvas>
 <header>
- <div class="brand block"><img src="icon.svg" alt=""><div>潮汐铸造<small>FOUNDRY TIDE</small></div></div>
+ <div class="brand block"><img src="icon.svg" alt=""><div>潮汐铸造<small id="area">FOUNDRY TIDE</small></div></div>
  <button class="block stats" id="stats" title="查看生产统计">
   <span><i class="coin"></i><b id="coins">0</b></span><span id="energy"><i data-icon="bolt"></i><b id="supply"></b><small>kW</small></span>
   <span id="tideBox"><i data-icon="wave"></i><b id="tide"></b><small id="countdown"></small></span>
@@ -29,6 +30,15 @@
  <div class="track"><div id="fill"></div></div>
  <button id="suggest"></button>
 </section>
+<nav id="manage" aria-label="工业管理" class="block">
+ <button id="atlas"><i data-icon="map"></i>航图</button>
+ <button id="tech"><i data-icon="lab"></i>研究</button>
+ <button id="projects"><i data-icon="project"></i>工程</button>
+ <button id="routes"><i data-icon="anchor"></i>航线</button>
+ <button id="blueprints"><i data-icon="copy"></i>蓝图</button>
+ <button id="book"><i data-icon="book"></i>目录</button>
+ <button id="slot">切换沙盒</button>
+</nav>
 <div id="aim" hidden><button id="pin" aria-label="定位本步操作">+</button></div>
 <aside class="block side">
  <button id="plus" data-icon="plus" title="放大" aria-label="放大"></button>
@@ -41,6 +51,7 @@
 <div id="message" role="status" hidden></div>
 <div id="tools">
  <div id="placeInfo" class="block" hidden></div>
+ <nav id="families" class="block" aria-label="设备类别"></nav>
  <div id="dock" class="block">
   <button id="select" data-mode="select"><i data-icon="pointer"></i>查看</button>
   <nav id="build" aria-label="建造"></nav>
@@ -49,12 +60,17 @@
 </div>
 <div id="veil" hidden><article class="block" role="dialog" aria-modal="true"><div class="row"><h2 id="heading"></h2><button id="close" data-icon="close" aria-label="关闭"></button></div><div id="content"></div></article></div>
 <div id="loading"><img src="icon.svg" alt="">正在准备港区…</div>
-<script src="vendor/three.min.js"></script>
-<script src="sim.js"></script>
-<script src="models.js"></script>
-<script src="coast.js"></script>
-<script src="water2d.js"></script>
-<script src="raster.js"></script>
-<script src="world.js"></script>
-<script src="app.js"></script>
+<script src="vendor/three.min.js?v=2.0.0"></script>
+<script src="catalog.js?v=2.0.0"></script>
+<script src="sim.js?v=2.0.0"></script>
+<script src="models.js?v=2.0.0"></script>
+<script src="islands.js?v=2.0.0"></script>
+<script src="coast.js?v=2.0.0"></script>
+<script src="water2d.js?v=2.0.0"></script>
+<script src="raster.js?v=2.0.0"></script>
+<script src="world.js?v=2.0.0"></script>
+<script src="plans.js?v=2.0.0"></script>
+<script src="industry.js?v=2.0.0"></script>
+<script src="empire.js?v=2.0.0"></script>
+<script src="app.js?v=2.0.0"></script>
 </body></html>

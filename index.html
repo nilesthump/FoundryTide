@@ -1,61 +1,85 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<base href="./web/">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#12364a">
-<title>潮汐铸造 · Foundry Tide</title>
-<link rel="icon" href="icon.svg?v=e100753f7969">
-<link rel="stylesheet" href="style.css?v=66dd2421bcc0">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071f2e">
+<title>潮汐铸造 · 群岛工业时代 | Foundry Tide</title>
+<meta name="description" content="单机 3D 工业自动化游戏。在十二座海港架设生产线，跨海供应芯片与发动机，建造远洋船。浏览器直接玩，或下载 Windows 与 Android 版。">
+<link rel="icon" href="web/icon.svg">
+<link rel="stylesheet" href="./site/port.css?v=2.0.0">
 </head>
 <body>
-<canvas id="view" aria-label="海上工厂三维建造区"></canvas>
-<header>
- <div class="brand block"><img src="icon.svg?v=e100753f7969" alt=""><div>潮汐铸造<small>FOUNDRY TIDE</small></div></div>
- <button class="block stats" id="stats" title="查看生产统计">
-  <span><i class="coin"></i><b id="coins">0</b></span><span id="energy"><i data-icon="bolt"></i><b id="supply"></b><small>kW</small></span>
-  <span id="tideBox"><i data-icon="wave"></i><b id="tide"></b><small id="countdown"></small></span>
- </button>
- <div class="block play">
-  <button id="pause" aria-label="暂停或继续"></button><button id="speed" title="生产倍速">1×</button>
-  <button id="audio" title="声音开关" aria-label="切换声音"></button><button id="menu" data-icon="menu" title="存档与设置" aria-label="存档与设置"></button>
- </div>
+<header id="top">
+ <a class="wordmark" href="#top"><img src="web/icon.svg" width="45" height="45" alt="">潮汐铸造 <small>FOUNDRY TIDE</small></a>
+ <nav><a href="#gameplay">实机演示</a><a href="#download">下载</a><a href="https://github.com/nilesthump/FoundryTide">GitHub ↗</a></nav>
 </header>
-<section id="task" class="block">
- <button id="brief">
-  <div id="badge"></div><h2 id="orderTitle"></h2><i data-icon="chevron"></i>
- </button>
- <div class="progress"><img id="goods" alt=""><span id="goal"></span><strong id="number"></strong></div>
- <div class="track"><div id="fill"></div></div>
- <button id="suggest"></button>
-</section>
-<div id="aim" hidden><button id="pin" aria-label="定位本步操作">+</button></div>
-<aside class="block side">
- <button id="plus" data-icon="plus" title="放大" aria-label="放大"></button>
- <button id="minus" data-icon="minus" title="缩小" aria-label="缩小"></button>
- <button id="turn" data-icon="turn" title="转动镜头 Q" aria-label="转动镜头"></button>
- <button id="home" data-icon="home" title="返回厂区中心" aria-label="返回厂区中心"></button>
- <button id="help" data-icon="help" title="操作与配方" aria-label="操作与配方"></button>
-</aside>
-<section id="inspector" class="block" hidden></section>
-<div id="message" role="status" hidden></div>
-<div id="tools">
- <div id="placeInfo" class="block" hidden></div>
- <div id="dock" class="block">
-  <button id="select" data-mode="select"><i data-icon="pointer"></i>查看</button>
-  <nav id="build" aria-label="建造"></nav>
-  <button id="remove" data-mode="remove"><i data-icon="remove"></i>拆除</button>
+<main>
+ <section class="launch">
+  <div class="intro">
+   <div class="kicker"><i></i> V2.0.0　群岛工业时代</div>
+   <h1>潮汐铸造</h1>
+   <div class="sub">FOUNDRY TIDE</div>
+   <p>从初潮港的一条断带出发，把十二座海港连成一座工厂。调度精铜、芯片和发动机，让第一艘远洋船下水。</p>
+   <div class="actions">
+    <a class="button accent" href="web/index.html?v=2.0.0&amp;mode=sandbox">接管工业沙盒 <span>↗</span></a>
+    <a class="button" href="web/index.html?v=2.0.0&amp;mode=campaign">进入主线 <span>→</span></a>
+   </div>
+   <div class="save">浏览器直接玩　/　两个模式独立保存</div>
+  </div>
+  <div class="screen" id="gameplay">
+   <div class="readout"><b><i></i> 实机演示</b><span>游戏内录制　·　00:39</span></div>
+   <div class="player">
+    <video id="film" playsinline controls preload="metadata" poster="site/poster.jpg" aria-label="潮汐铸造实机演示" src="site/gameplay.mp4"></video>
+    <button id="watch" aria-label="播放实机演示"><svg viewBox="0 0 24 24"><path d="M6 3 L21 12 L6 21 Z"/></svg></button>
+   </div>
+   <nav class="chapters" aria-label="跳到演示片段">
+    <button data-t="0" class="active"><span>00:00</span>东锻重工</button>
+    <button data-t="6"><span>00:06</span>接通首线</button>
+    <button data-t="14"><span>00:14</span>群岛航图</button>
+    <button data-t="24"><span>00:24</span>研究调度</button>
+    <button data-t="30"><span>00:30</span>远洋船厂</button>
+   </nav>
+   <a id="fallback" hidden href="site/gameplay.mp4">下载 MP4 录像 ↗</a>
+  </div>
+ </section>
+ <div class="numbers">
+  <div><b>128<small> × </small>128</b><span>连续海域</span></div>
+  <div><b>854</b><span>沙盒设备</span></div>
+  <div><b>37</b><span>在营航线</span></div>
+  <div><b>36</b><span>主线订单</span></div>
+  <div><b>8 <small>h</small></b><span>单次离线生产上限</span></div>
  </div>
-</div>
-<div id="veil" hidden><article class="block" role="dialog" aria-modal="true"><div class="row"><h2 id="heading"></h2><button id="close" data-icon="close" aria-label="关闭"></button></div><div id="content"></div></article></div>
-<div id="loading"><img src="icon.svg?v=e100753f7969" alt="">正在准备港区…</div>
-<script src="vendor/three.min.js?v=170c6789f432"></script>
-<script src="sim.js?v=63df4e40d685"></script>
-<script src="models.js?v=0c14a55eb084"></script>
-<script src="coast.js?v=21ba295044ce"></script>
-<script src="water2d.js?v=452f88794e8d"></script>
-<script src="raster.js?v=f18ee9139632"></script>
-<script src="world.js?v=4a9c4ba38bb7"></script>
-<script src="app.js?v=f7f7b74034a1"></script>
+ <section class="section" id="play">
+  <div class="kicker">01　/　INDUSTRY</div>
+  <h2>从一座港口到整片群岛</h2>
+  <div class="cards">
+   <article><img src="web/icons/miner.png" alt=""><h3>建立第一条产线</h3><p>补上断开的传送带，检查物料朝向。低潮会拖慢缺电的工厂，给风机留出余量。</p><a href="web/index.html?v=2.0.0&amp;mode=campaign">进入初潮港 →</a></article>
+   <article><img src="web/icons/etcher.png" alt=""><h3>扩大生产</h3><p>用两点连铺绕开障碍，把已验证的产线框选成蓝图。11 项研究逐步打开精炼、光刻和装配工艺。</p><a href="https://github.com/nilesthump/FoundryTide/blob/main/docs/simulation.md">查看生产规则 ↗</a></article>
+   <article><img src="web/icons/shipyard.png" alt=""><h3>交付远洋船</h3><p>把发运港与接收港配到同一频道，让三路物料在造船坞汇合。完成六章主线后，继续承接远洋长约。</p><a href="web/index.html?v=2.0.0&amp;mode=sandbox">进入工业沙盒 →</a></article>
+  </div>
+ </section>
+ <section class="section" id="download">
+  <div class="kicker">02　/　OFFLINE</div>
+  <h2>下载单机版</h2>
+  <p>无需账号。进度保存在本机，切换设备前可在游戏菜单导出存档。</p>
+  <div class="files">
+   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.0.0/FoundryTide-2.0.0-Windows-x64.zip"><strong>Windows x64</strong><small>10 / 11 · Edge 或 Chrome · ZIP</small><b>↓</b></a>
+   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.0.0/FoundryTide-2.0.0-Android.apk"><strong>Android</strong><small>8.0+ · 系统 WebView · APK</small><b>↓</b></a>
+   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.0.0/FoundryTide-2.0.0-Web.zip"><strong>离线网页版</strong><small>解压后打开 index.html · ZIP</small><b>↓</b></a>
+  </div>
+  <div class="more"><a href="https://github.com/nilesthump/FoundryTide/releases/tag/v2.0.0">更新说明与校验值 ↗</a><a href="site/gameplay.mp4" download>下载实机录像 ↓</a></div>
+ </section>
+</main>
+<footer><span>FOUNDRY TIDE　/　2026</span><a href="https://github.com/nilesthump/FoundryTide/blob/main/docs/roadmap.md">后续计划 ↗</a><a href="https://github.com/nilesthump/FoundryTide/issues">反馈问题 ↗</a></footer>
+<script>
+const film=document.querySelector('#film'),watch=document.querySelector('#watch'),chapters=[...document.querySelectorAll('[data-t]')]
+function play(){film.play().catch(()=>{document.getElementById('fallback').hidden=false})}
+watch.onclick=play
+film.onplay=()=>watch.hidden=true
+film.onended=()=>watch.hidden=false
+film.onerror=()=>{watch.hidden=true;document.getElementById('fallback').hidden=false}
+chapters.forEach(b=>b.onclick=()=>{film.currentTime=+b.dataset.t;play()})
+film.ontimeupdate=()=>chapters.forEach((b,i)=>b.classList.toggle('active',film.currentTime>=+b.dataset.t&&(!chapters[i+1]||film.currentTime<+chapters[i+1].dataset.t)))
+</script>
 </body></html>

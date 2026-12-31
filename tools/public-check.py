@@ -11,6 +11,7 @@ BASE = "https://nilesthump.github.io/FoundryTide/"
 ref = sys.argv[1] if len(sys.argv)>1 else str(int(time.time()))
 paths = ["index.html", "web/index.html"]+[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/"web").rglob("*"))
                                       if p.is_file() and p.name!="index.html"]
+paths += [p.relative_to(ROOT).as_posix() for p in sorted((ROOT/"site").rglob("*")) if p.is_file()]
 def check(path):
     url=BASE+path+"?v="+ref
     try:

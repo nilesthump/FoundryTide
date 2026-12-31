@@ -5,9 +5,31 @@ import struct
 import subprocess
 import sys
 import zipfile
+from xml.etree import ElementTree as ET
+
+# Keep the APK, PE resource, bundled documentation and archive names in sync.
+ROOT = Path(__file__).resolve().parents[1]
+manifest = ET.parse(ROOT / "native/android/AndroidManifest.xml").getroot()
+android = "{http://schemas.android.com/apk/res/android}"
+VERSION = manifest.attrib[android + "versionName"]
+CODE = int(manifest.attrib[android + "versionCode"])
+
+
+def check_versions():
+    nums = [int(s) for s in VERSION.split(".")]
+    assert len(nums) == 3 and all(0 <= n <= 65535 for n in nums)
+    assert CODE >= 2, "versionCode must upgrade public 1.0.0"
+    win = ROOT / "native/windows"
+    assert 'version="' + VERSION + '.0"' in (win/"app.manifest").read_text()
+    rc = (win/"app.rc").read_text()
+    for field in ("FileVersion", "ProductVersion"):
+        assert field.upper() + ' ' + VERSION.replace(".", ",") + ",0" in rc
+        assert 'VALUE "' + field + '", "' + VERSION + r'\0"' in rc
+    assert VERSION in (win/"README.txt").read_text().splitlines()[0]
 
 
 def verify(archive, web):
+    check_versions()
     files = {p.relative_to(web).as_posix(): p.read_bytes()
              for p in web.rglob("*") if p.is_file()}
     assert files["index.html"], "missing game entrypoint"
@@ -18,10 +40,17 @@ def verify(archive, web):
         if archive.suffix == ".apk":
             tools = Path(os.environ["ANDROID_TOOLS"])
             subprocess.run([tools/"zipalign", "-c", "4", archive], check=True)
-            subprocess.run([tools/"apksigner", "verify", "--verbose", "--print-certs", archive], check=True)
+            signature = subprocess.check_output([tools/"apksigner", "verify", "--verbose", "--print-certs", archive], text=True)
+            print(signature, end="")
+            for scheme in (2, 3):
+                assert f"Verified using v{scheme} scheme (APK Signature Scheme v{scheme}): true" in signature
+            expected = os.getenv("FOUNDRY_CERT_SHA256", "").lower().replace(":", "")
+            if expected:
+                assert "Number of signers: 1" in signature
+                assert f"Signer #1 certificate SHA-256 digest: {expected}" in signature, "Signing certificate differs from the configured release channel"
             info = subprocess.check_output([tools/"aapt", "dump", "badging", archive], text=True)
             for part in ("package: name='io.github.nilesthump.foundrytide'",
-                         "versionName='1.0.0'", "sdkVersion:'26'", "targetSdkVersion:'36'",
+                         f"versionCode='{CODE}'", f"versionName='{VERSION}'", "sdkVersion:'26'", "targetSdkVersion:'36'",
                          "launchable-activity: name='io.github.nilesthump.foundrytide.MainActivity'"):
                 assert part in info, part
             assert "uses-permission" not in info
@@ -38,6 +67,9 @@ def verify(archive, web):
             u16 = lambda offset: struct.unpack_from("<H", pe, p+offset)[0]
             assert u16(4) == 0x8664 and u16(24) == 0x20b and u16(24+68) == 2
             assert b".rsrc" in pe[p:p+4096]
+            assert (VERSION + "\0").encode("utf-16le") in pe, "Windows version resource mismatch"
+            assert ('version="' + VERSION + '.0"').encode() in pe, "Windows manifest mismatch"
+            assert VERSION in z.read("README.txt").decode("utf-8").splitlines()[0]
             for name, contents in files.items():
                 assert contents in pe, name
     print(f"PASS {archive.name}: {len(files)} matching web assets")
@@ -46,4 +78,8 @@ def verify(archive, web):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("verification requires python without -O")
-    verify(Path(sys.argv[1]), Path(sys.argv[2]))
+    if sys.argv[1:] == ["--version"]:
+        check_versions()
+        print(VERSION)
+    else:
+        verify(Path(sys.argv[1]), Path(sys.argv[2]))

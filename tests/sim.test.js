@@ -55,7 +55,7 @@ test('设备连接随朝向、增删改变，失效命令无副作用',()=>{
   assert.deepEqual(F.ports(s,m).outputs,[])
   const old=F.encode(s,1000)
   for (const result of [F.place(s,8,9,'belt',0),F.place(s,9,9,'miner',0),
-       F.place(s,24,0,'belt',0),F.place(s,0,1,'belt',8),F.place(s,0,1,'toString',0),
+       F.place(s,F.SIDE,0,'belt',0),F.place(s,0,1,'belt',8),F.place(s,0,1,'toString',0),
        F.remove(s,0,0),F.upgrade(s,1,1),F.rotate(s,8,9,-1)]) assert.equal(result.ok,false)
   assert.equal(F.encode(s,1000),old)
   const start=s.coins
@@ -172,7 +172,7 @@ test('存档结构、版本、重叠、物料、朝向和库存校验',()=>{
   }
 })
 
-test('全部示范订单可达，交付归属正确，终单留存纪录，通关后可继续生产',()=>{
+test('第一章六单可达，交付归属正确，试车留存纪录，跨章继续生产',()=>{
   let s=F.create()
   for(let i=1;i<=6;i++) {
     assert.equal(F.order(s).number,i)
@@ -190,7 +190,9 @@ test('全部示范订单可达，交付归属正确，终单留存纪录，通�
     s=F.decode(F.encode(s,1000),1000).state
     ok(F.claim(s))
   }
-  assert.equal(F.order(s).complete,true)
+  assert.equal(F.order(s).number,7)
+  assert.equal(F.order(s).item,'copperOre')
+  assert.equal(F.order(s).complete,false)
   assert.equal(F.claim(s).ok,false)
   const old=s.totals.core
   run(s,180)
