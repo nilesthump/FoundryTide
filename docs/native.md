@@ -9,7 +9,7 @@
 | Android 8.0+ | 系统 WebView 加载 `file:///android_asset/index.html`，使用硬件加速。更新 Android System WebView 后再运行。 | 应用私有 WebView 的 DOM 存储。覆盖安装须使用相同签名、相同包名和不降低的版本号。清除数据或卸载前先导出存档。 |
 | Windows 10/11 x64 | 解压后运行 FoundryTide.exe。程序先将内置站点更新到 `%LOCALAPPDATA%\FoundryTide\web`，再打开 Edge 或 Chrome 独立窗口，两者均缺失时交给默认浏览器。 | 专用浏览器配置位于 `%LOCALAPPDATA%\FoundryTide\profile` 下，切换浏览器前先导出。更改 EXE 所在目录不影响存档。默认浏览器回退模式使用浏览器自己的存储。 |
 
-需要支持 WebGL 的 GPU 和浏览器内核。各客户端和公开网页的存档彼此独立，跨端请使用游戏的文本导入导出。Windows 二进制未作 Authenticode 签名，安装前可与 Release 的校验值比对。Android 仅使用本地资产，禁用普通文件、内容提供者及网络访问。布局在旋转时复用原 WebView，隐藏系统栏，保留刘海和挖孔边距。
+建议使用支持 WebGL 的 GPU 和浏览器内核。无法创建 WebGL 上下文时自动启用 CPU 三维光栅化。各客户端和公开网页的存档彼此独立，跨端请使用游戏的文本导入导出。Windows 二进制未作 Authenticode 签名，安装前可与 Release 的校验值比对。Android 仅使用本地资产，禁用普通文件、内容提供者及网络访问。布局在旋转时复用原 WebView，隐藏系统栏，保留刘海和挖孔边距。
 
 ```mermaid
 sequenceDiagram

@@ -9,6 +9,7 @@ OUT = Path(os.environ.get("FT_CAPTURES", ROOT / "build")).resolve()
 OUT.mkdir(exist_ok=True)
 URL = os.environ.get("FT_URL", (ROOT / "web/index.html").as_uri())
 errors = []
+CPU = os.environ.get("FT_CPU") == "1"
 
 def run(browser, width, height, name, mobile=False):
     ctx = browser.new_context(viewport={"width":width,"height":height}, has_touch=mobile, is_mobile=mobile, device_scale_factor=1 if "capture" in sys.argv else 0.5)
@@ -76,13 +77,13 @@ def run(browser, width, height, name, mobile=False):
     p.evaluate("window.dispatchEvent(new Event('ft-pause'))")
     p.evaluate("window.dispatchEvent(new Event('ft-resume'))")
     click("#audio") if width>=371 else None
-    assert p.evaluate("document.querySelector('#view').getContext('webgl2')!==null")
+    assert p.locator("#view").get_attribute("data-render")==("cpu" if CPU else "webgl")
     check()
     print("PASS",name,flush=True)
     ctx.close()
 
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path=os.environ.get("FT_CHROMIUM") or None,args=["--disable-dev-shm-usage","--enable-unsafe-swiftshader","--enable-webgl","--use-angle=swiftshader"])
+    b=pw.chromium.launch(executable_path=os.environ.get("FT_CHROMIUM") or None,args=(["--disable-webgl"] if CPU else [])+["--disable-dev-shm-usage","--enable-unsafe-swiftshader","--enable-webgl","--use-angle=swiftshader"])
     try:
         for row in [(1440,900,'desktop',False),(390,844,'phone',True),(844,390,'landscape',True)]:
             if not os.environ.get("FT_SCREEN") or os.environ["FT_SCREEN"]==row[2]:

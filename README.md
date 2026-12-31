@@ -27,8 +27,8 @@
 ## 运行与测试
 
 - Windows 10/11 x64 解压后启动 FoundryTide.exe。优先使用已安装的 Edge 或 Chrome 独立窗口。程序未做 Authenticode 签名。
-- Android 8.0 及以上需支持 WebGL 的系统 WebView 和 OpenGL ES 3。安装 APK 后可首次离线运行。卸载或清数据前先导出存档。
-- Web 版直接打开 Pages。也可解压离线网页包，打开 index.html，无需账号和后端。
+- Android 8.0 及以上需要系统 WebView 和 OpenGL ES 3。安装 APK 后可首次离线运行。卸载或清数据前先导出存档。
+- Web 版直接打开 Pages。也可解压离线网页包，打开 index.html，无需账号和后端。无法使用 WebGL 时会自动使用软件三维渲染，画面流畅度可能降低。
 
 在仓库根目录使用 Node.js 20+ 执行下列测试。浏览器测试另需 Python、Playwright 和 Chromium，可通过 FT_CHROMIUM 指向已安装的浏览器。
 

@@ -107,7 +107,10 @@ function reticle() {
 class World {
   constructor(canvas) {
     this.canvas=canvas
-    this.r=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+    const options={antialias:true,alpha:false,powerPreference:'high-performance'}
+    const context=canvas.getContext('webgl2',options)||canvas.getContext('webgl',options)
+    this.r=context?new T.WebGLRenderer({canvas,context,...options}):new TideRaster(canvas)
+    canvas.dataset.render=context?'webgl':'cpu'
     this.r.shadowMap.enabled=true;this.r.shadowMap.type=T.PCFShadowMap
     this.scene=new T.Scene()
     this.camera=new T.OrthographicCamera(-8,8,5,-5,.1,100)

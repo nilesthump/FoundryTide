@@ -376,7 +376,7 @@ last=performance.now()
 let prevPaint=-Infinity
 function frame(now){
   requestAnimationFrame(frame)
-  if(hiddenAt!==null||document.hidden||now-prevPaint<1000/46)return
+  if(hiddenAt!==null||document.hidden||now-prevPaint<1000/(world.r.software?18:46))return
   prevPaint=now
   const dt=Math.max(0,(now-last)/1000);last=now
   FT.advance(state,dt*speed)
