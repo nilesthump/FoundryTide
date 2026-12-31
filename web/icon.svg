@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Foundry Tide</title>
+  <rect width="512" height="512" rx="108" fill="#12364a"/>
+  <g id="mark">
+    <path fill="#fffaf0" fill-rule="evenodd" d="M76 314V200l100-58v58l100-58v58l55-34 5-76h62l14 220c-57 24-102 19-156-4-64-27-125-20-180 8Z M122 224v36h41v-36Z M201 224v36h41v-36Z M280 224v36h41v-36Z"/>
+    <path fill="#ffad36" d="M76 350c59-35 118-32 180-6 74 32 123 23 180-8v52c-55 37-120 36-183 9-58-25-113-33-177 5Z"/>
+  </g>
+</svg>
