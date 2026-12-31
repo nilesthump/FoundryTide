@@ -24,6 +24,28 @@
 - `bash tools/release.sh` 生成三包和 SHA256SUMS.txt。用 `python3 tests/release.py dist` 检查发行包。旧版四包放入一个目录后，用 `python3 native/upgrade.py 旧包目录 dist` 复测包内资源升级。此项在 Chromium 中运行，不代表 Android 系统覆盖安装。
 - 发布后使用 `python3 tools/public-check.py 提交号` 对比官网字节，匿名下载三包和 SHA256SUMS.txt 后重跑发行检查。录制驱动只控制游戏时钟、相机与输入，五段独立录制剪辑，配游戏环境音，帧率不能作为硬件基准。
 
+## 发布候选的系统级复查
+
+客户端、宿主和测试驱动对应 [fc0553a](https://github.com/nilesthump/FoundryTide/commit/fc0553aa672757a051c2ef0834c4e6b74a3e09a4)。本记录和性能脚本不改动发行资源。
+
+- [Windows 和 Linux](https://github.com/nilesthump/FoundryTide/actions/runs/52952071843) 通过。Windows 托管机中 6 项均成功，实际用 Edge 无头模式读取隔离路径下的离线游戏，检出 01 / 36。尚未用有窗口的发行程序做整段手动通关。
+- [Android 14 x86_64 模拟器](https://github.com/nilesthump/FoundryTide/actions/runs/52952071927) 通过。前两轮初版系统返回键测试超时。修订后明确启用 Android 返回回调，在一次性模拟器中把全屏提示标记为已读，验证游戏持有输入焦点。测试版在系统 WebView 113.0.5672.136 下走 WebGL，返回键关闭菜单，切后台并强制停止进程，再冷启动。三次读数均为第 44 拍、拍内 16,666 微秒、245 金币、20 台设备、合同 g2-0-0-0-none。未据此认定之前失败的唯一原因。
+- [官网部署](https://github.com/nilesthump/FoundryTide/actions/runs/52952069497) 成功。通过公开网址比对 71 个文件，包括新版实录和归档实录。首页播放器和两种游戏入口均在本地两种视窗复测。
+- 发行包通过本地二次核验，使用原证书的 APK 与 CI 临时测试包分开构建。下载后可按 [SHA256SUMS.txt](https://github.com/nilesthump/FoundryTide/releases/download/v2.1.0/SHA256SUMS.txt) 检查公开文件。
+
+## 软件渲染抽测
+
+在 Linux x86-64 的 Chromium 138.0.7204.0 禁用 WebGL，1280 × 720、固定初始镜头。执行 [frame-times.py](../tools/frame-times.py)，跳过首 10 次绘制，各取 80 个连续绘制间隔。记录的是浏览器内绘制入口调用频率，受场景、系统调度与游戏帧率上限影响。该数据不代表 GPU 合成帧率或玩家设备性能。
+
+| 画面 | 间隔中位数 ms | P95 ms | 每秒绘制 |
+| --- | --- | --- | --- |
+| 首港 | 66.7 | 67.1 | 14.9 |
+| 首港节能 | 99.9 | 100.3 | 10.4 |
+| 沙盒 | 144.4 | 156.2 | 6.8 |
+| 沙盒节能 | 103.5 | 113.4 | 9.5 |
+
+大厂的软件后备路径仍明显卡顿。小厂受节能档目标帧率限制。优先在低端实体设备测量 GPU 帧耗，再评估静态几何复用、动态遮挡更新和阴影开销。
+
 ## 商业化边界
 
 本版适合作为单机公开测试版。仍缺实体设备的覆盖升级和长时间运行数据、目标机型的发热与帧耗、真实新手盲测、后期经济平衡与留存样本。当前工厂升级路线、候选支链和后续验收见[路线图](roadmap.md)。
