@@ -1,0 +1,12 @@
+dist/
+build/
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*.local
+.env*
+__pycache__/
+node_modules/
+*.log
