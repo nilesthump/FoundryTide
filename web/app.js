@@ -20,7 +20,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const img=key=>'<img src="icons/'+key+'.png" alt="">'
 const fmt=n=>n.toLocaleString('zh-CN')
 const mainKey='foundrytide.v1',pref=mainKey+'.muted',activeKey='foundrytide.active'
-let id,vault,ops,exchange,fleet,sandbox=false,group=0
+let id,vault,ops,exchange,fleet,mentor,sandbox=false,group=0
 const prefs={light:'auto',eco:false,guide:true,ambience:24,sfx:75}
 const settings='foundrytide.display.2'
 try{
@@ -147,7 +147,7 @@ function offline(r) {
   const n=Math.floor(r.seconds)
   const elapsed=n>=3600?Math.floor(n/3600)+' 小时 '+Math.floor(n%3600/60)+' 分钟':n>=60?Math.floor(n/60)+' 分钟':n+' 秒'
   const units=Object.values(r.totals).reduce((a,b)=>a+b,0)
-  toast('离线 '+elapsed+' · 出货 '+fmt(units)+' 件 · 收入 +'+fmt(r.coins),5800)
+  toast('离线 '+elapsed+' · 出货 '+fmt(units)+' 件 · 资金 '+(r.coins>=0?'+':'')+fmt(r.coins)+(r.sails?' · 自动回款 '+r.sails+' 航次':''),5800)
 }
 function load(){
   const result=vault.load(raw=>FT.decode(raw))
@@ -228,6 +228,7 @@ function update(){
     const caption=o.ready?'交付已达标，领取奖励':state.paused?'生产已暂停':o.hint?l[1]:state.stage===0?'铁锭入仓后计数，可用倍速加快交付':'产线已接通，等待交付达标'
     text('learn',caption+'  ›')
   }
+  mentor?.refresh()
 }
 const minNum=(a,b)=>Math.min(a,b)
 function playState(){
@@ -355,7 +356,7 @@ function claim(){
   toast(res.message)
 }
 function dialog(title,html){
-  $('veil').classList.remove('wide','trading','admiralty');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
+  $('veil').classList.remove('wide','trading','admiralty','controlRoom');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
   $('content').parentElement.scrollTop=0
 }
 function close(){$('veil').hidden=true}
@@ -426,7 +427,8 @@ function preferences(){
 }
 function menu(){
   dialog('港区管理 · '+(sandbox?'工业沙盒':'主线'),' <p>进度自动保存在本机。换设备前可复制存档文本。离线按 1× 生产，最多结算 8 小时。</p>'+
-    '<button id="save" class="action primary">立即保存</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.2.0　单机版</small>')
+    '<button id="save" class="action primary">立即保存</button><button class="action" id="mentorMenu">首航向导</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.3.0　单机版</small>')
+  $('mentorMenu').onclick=mentor.open
   $('save').onclick=()=>{close();if(save())toast('已保存到本机');else recover()}
   $('toggle').onclick=()=>{$('audio').click();menu()}
   $('manual').onclick=help;$('prefs').onclick=preferences
@@ -470,6 +472,7 @@ ops=Industry.install({world,dialog,close,notify:toast,mode,save,edit,inspect:cho
   commit(next){state=next;world.rebuild(state);save();cue('place');update()}
 })
 fleet=Fleet.install({dialog,close,save,update,toast,cue,ops,get state(){return state}})
+mentor=Mentor.install({dialog,close,locate,claim,togglePause,mode,ops,toast,fleet,orderPage,get state(){return state},commit(next){state=next;world.rebuild(state);save();cue('place');update()}})
 exchange=Exchange.install({dialog,close,save,update,toast,cue,get state(){return state}})
 renderBuild()
 $('slot').onclick=()=>{
@@ -554,7 +557,9 @@ document.addEventListener('keydown',e=>{
   if(!$('veil').hidden||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
   if(!primed)unlock()
   if(e.code==='Space'){e.preventDefault();togglePause()}
+  if(e.code==='KeyH')mentor.open()
   if(e.code==='KeyF')fleet.open()
+  if(e.code==='KeyJ')fleet.control()
   if(e.code==='KeyB')exchange.desk()
   if(e.code==='KeyL')changeLight()
   if(e.code==='KeyQ')$('turn').click()
@@ -576,12 +581,18 @@ function frame(now){
   if(hiddenAt!==null||document.hidden||now-prevPaint<1000/(prefs.eco?(world.r.software?12:28):world.r.software?18:46))return
   prevPaint=now
   const dt=Math.max(0,(now-last)/1000);last=now
+  const previousRace=state.dispatch.last
   const contract=state.commerce.last?.id
   FT.advance(state,dt*speed)
   if(contract!==state.commerce.last?.id){
     const receipt=FT.trade(state).last
     cue(receipt.status==='won'?'claim':'bad')
     save();toast(receipt.message,4500);update()
+  }
+  if(previousRace!==state.dispatch.last){
+    const b=state.dispatch.last
+    save();cue(b.won?'claim':'bad')
+    toast(Dispatch.trials[b.id].name+(b.won?' · 赛程完成 · 奖金 +'+fmt(b.reward):' · 赛程结束，可重新挑战'),4600)
   }
   if(now>nextUI){sample();update();nextUI=now+160}
   const hint=ops.batch?null:currentHint()

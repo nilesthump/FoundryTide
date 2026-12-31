@@ -57,6 +57,30 @@ function raster(g,transform,normal,mat,depth,W,H,rgba){
     }
   }
 }
+// Orthographic translation changes only the final column. The tiny tolerance
+// accounts for lookAt normalisation roundoff, never a change of zoom or angle.
+function parallel(a,b){
+  for(let i=0;i<12;i++)if(Math.abs(a.elements[i]-b.elements[i])>1e-9)return false
+  return true
+}
+function edgeTest(matrix,w,h,dx,dy){
+  const m=matrix.elements,p=new V()
+  const sx=Math.hypot(m[0],m[4],m[8]),sy=Math.hypot(m[1],m[5],m[9])
+  return sphere=>{
+    p.copy(sphere.center).applyMatrix4(matrix)
+    const r=sphere.radius
+    return dx>0&&p.x-r*sx<dx+1||dx<0&&p.x+r*sx>=w+dx-1||
+           dy>0&&p.y-r*sy<dy+1||dy<0&&p.y+r*sy>=h+dy-1
+  }
+}
+function delta(a,b){
+  return [Math.round(a.elements[12]-b.elements[12]),Math.round(a.elements[13]-b.elements[13])]
+}
+function offset(m,x,y){
+  const out=m.clone()
+  out.elements[12]+=x;out.elements[13]+=y
+  return out
+}
 class TideRaster {
   constructor(canvas){
     this.canvas=canvas
@@ -68,9 +92,11 @@ class TideRaster {
   }
   // World identifies the meshes that cannot change until its next rebuild.
   // An unregistered scene (or setFixed(null)) uses the original full pass.
-  setFixed(meshes){
+  setFixed(meshes,revision){
+    // A sector swap can retain overlap when its layout was not edited.
     this.fixed=meshes
-    this.ready=false
+    if(!meshes||!revision||revision!==this.revision)this.ready=false
+    this.revision=revision
     if(!meshes)this.layer=null
   }
   setPixelRatio(d){this.ratio=d}
@@ -78,7 +104,7 @@ class TideRaster {
     const f=min(this.ratio,1.6,sqrt(1250000/(w*h)))
     this.canvas.width=this.w=Math.round(w*f);this.canvas.height=this.h=Math.round(h*f)
     this.depth=new Float32Array(this.w*this.h)
-    this.layer=null;this.ready=false
+    this.layer=null;this.ready=false;this.previous=null
   }
   pixels(camera,w,h){
     return new M().set(w/2,0,0,w/2-.5,0,-h/2,0,h/2-.5,0,0,1,0,0,0,0,1)
@@ -92,7 +118,38 @@ class TideRaster {
     const range=sun.shadow.camera.right
     Object.assign(lamp,{left:-range,right:range,top:range,bottom:-range})
     lamp.updateMatrixWorld();lamp.updateProjectionMatrix()
-    const matrix=this.pixels(camera,w,h),light=this.pixels(lamp,N,N),inverse=matrix.clone().invert()
+    const fixed=this.fixed
+    const layer=fixed&&(this.layer||={
+      camera:new M(),light:new M(),color:new Uint32Array(depth.length),
+      depth:new Float32Array(depth.length),shadow:new Float32Array(N*N)
+    })
+    let matrix=this.pixels(camera,w,h),light=this.pixels(lamp,N,N)
+    const previous=this.previous
+    const pan=!!(layer&&this.ready&&previous&&!previous.equals(matrix)&&
+      parallel(layer.camera,matrix)&&parallel(layer.light,light)&&
+      Math.abs(layer.camera.elements[12]-matrix.elements[12])<=w*.25&&
+      Math.abs(layer.camera.elements[13]-matrix.elements[13])<=h*.25&&
+      Math.abs(layer.light.elements[12]-light.elements[12])<=N*.25&&
+      Math.abs(layer.light.elements[13]-light.elements[13])<=N*.25&&
+      // A long drag may travel the whole archipelago. Rebase Z before the
+      // lamp's clip coordinates can approach the empty-depth sentinel (2).
+      Math.abs(layer.light.elements[14]-light.elements[14])<=.6)
+    this.previous=matrix
+    const projection=new M().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    const frustum=new T.Frustum().setFromProjectionMatrix(projection)
+    const transform=new M(),normal=new T.Matrix3()
+    const hit=layer&&this.ready&&!layer.pan&&layer.camera.equals(matrix)&&layer.light.equals(light)
+    let dx=0,dy=0,sx=0,sy=0
+    if(pan){
+      const cameraDelta=delta(matrix,layer.camera),lampDelta=delta(light,layer.light)
+      dx=cameraDelta[0];dy=cameraDelta[1];sx=lampDelta[0];sy=lampDelta[1]
+      // Snap all geometry (including cargo), waves and light sampling to
+      // the same camera and shadow texel grids, at most .5 sample per axis.
+      // Retaining the anchor's Z row avoids accumulated depth drift.
+      matrix=offset(layer.camera,dx,dy)
+      light=offset(layer.light,sx,sy)
+    }
+    const inverse=matrix.clone().invert()
     const project=(x,z,y=-.42)=>new V(x,y,z).applyMatrix4(matrix)
     const sea=scene.children.find(o=>o.material?.isShaderMaterial)
     paintSea(ctx,w,h,sea.material.uniforms.clock.value,project)
@@ -109,13 +166,6 @@ class TideRaster {
       ctx.stroke()
     }
     const frame=ctx.getImageData(0,0,w,h),rgb=frame.data
-    const transform=new M(),normal=new T.Matrix3()
-    const frustum=new T.Frustum().setFromProjectionMatrix(new M().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    const fixed=this.fixed
-    const layer=fixed&&(this.layer||={
-      camera:new M(),light:new M(),color:new Uint32Array(depth.length),
-      depth:new Float32Array(depth.length),shadow:new Float32Array(N*N)
-    })
     const draw=o=>{
       normal.getNormalMatrix(o.matrixWorld)
       raster(o.geometry,transform.multiplyMatrices(matrix,o.matrixWorld),normal,o.material,depth,w,h,rgb)
@@ -125,7 +175,6 @@ class TideRaster {
     // old background. Dynamic geometry competes at the original depth in
     // both projections, so moving shadows affect fixed receivers and vice versa.
     const words=layer&&new Uint32Array(rgb.buffer,rgb.byteOffset,depth.length)
-    const hit=layer&&this.ready&&layer.camera.equals(matrix)&&layer.light.equals(light)
     if(hit){
       depth.set(layer.depth);this.shadows.set(layer.shadow)
       for(let i=0;i<depth.length;i++)if(depth[i]!==2)words[i]=layer.color[i]
@@ -135,18 +184,44 @@ class TideRaster {
     }else{
       depth.fill(2);this.shadows.fill(2)
       const moving=[]
+      if(pan){
+        for(let y=max(0,dy),end=min(h,h+dy);y<end;y++){
+          const first=y*w+max(0,dx),last=y*w+min(w,w+dx)
+          for(let k=first,j=k-dy*w-dx;k<last;k++,j++){
+            depth[k]=layer.depth[j]
+            if(depth[k]!==2)words[k]=layer.color[j]
+          }
+        }
+        for(let y=max(0,sy),end=min(N,N+sy);y<end;y++){
+          const first=y*N+max(0,sx),last=y*N+min(N,N+sx),d=sy*N+sx
+          this.shadows.set(layer.shadow.subarray(first-d,last-d),first)
+        }
+      }
+      // Only the strips just entering the viewport are missing samples.
+      // Test a conservative bounding sphere in *each* of the two projections.
+      const sphere=new T.Sphere()
+      const onScreen=pan&&edgeTest(matrix,w,h,dx,dy)
+      const onLamp=pan&&edgeTest(light,N,N,sx,sy)
       scene.traverseVisible(o=>{
         if(!o.isMesh||o===sea||!frustum.intersectsObject(o))return
         if(layer&&!fixed.has(o))moving.push(o)
-        else draw(o)
+        else if(!pan)draw(o)
+        else{
+          sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld)
+          if(onScreen(sphere)||!this.previousFrustum.intersectsSphere(sphere))draw(o)
+          else if(o.castShadow&&onLamp(sphere))
+            raster(o.geometry,transform.multiplyMatrices(light,o.matrixWorld),normal,o.material,this.shadows,N,N,null)
+        }
       })
       if(layer){
         layer.camera.copy(matrix);layer.light.copy(light)
         layer.color.set(words);layer.depth.set(depth);layer.shadow.set(this.shadows)
+        layer.pan=pan
         this.ready=true
         for(const o of moving)draw(o)
       }
     }
+    this.previousFrustum=frustum
     const m=light.multiply(inverse).elements
     const a=inverse.elements
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){

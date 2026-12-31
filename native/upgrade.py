@@ -18,6 +18,10 @@ PREVIOUS = {
         'Android.apk': 'b4b4e5a8de448be46cd6d48427f6dcf3b237000c1e6eea8e180f143737c767d7',
         'Web.zip': '1e92803161d113e5097dbb1b98aa74187d649b759561d8d0d73d64cd81bf9fa7',
     },
+    '2.2.0': {
+        'Android.apk': '0e18a22bb3a94ce01635581165e8a065daef123843fc6cc9d9b42352b42e9bda',
+        'Web.zip': '54cf59138e334a18b87c449e1ab5632501d57653265bf945fd10d369bc54a7bc',
+    },
     '2.1.0': {
         'Android.apk': '8d71b9f27480c87cbebe2c0108e01d72a30533ab73e8d8f9685fe41c3d6ef2b9',
         'Web.zip': 'b0a98b989192c4980ffbdaeb825a93b64c3a055c11552387ec61f1853887aa49',
@@ -46,7 +50,7 @@ def extract(archive, root):
 
 def run(pw, before, after):
     mobile = before.suffix == '.apk'
-    old_format = 1 if '1.0.0' in before.name else 3 if '2.1.0' in before.name else 2
+    old_format = {'1.0.0': 1, '2.0.0': 2, '2.1.0': 3, '2.2.0': 4}[before.name.split('-')[1]]
     with TemporaryDirectory() as tmp:
         base = Path(tmp).resolve()
         root = base / 'app'
@@ -81,34 +85,46 @@ def run(pw, before, after):
                 return json.loads(page.evaluate('slot=>localStorage.getItem(slot)',slot))
 
             if step == 0:
+                if old_format == 4:
+                    press('#fleet')
+                    # Wait for actual ore deliveries. No direct save edits.
+                    press('#embark')
+                    press('#sail')
+                    press('#close')
                 press('#pin')
                 press('#pause')
-                if old_format == 3:
+                if old_format >= 3:
                     press('#exchange')
                     press('#quote0')
                     press('#sign')
                 saved[PRIMARY] = read(PRIMARY)
                 assert saved[PRIMARY]['state']['paused']
                 assert len(saved[PRIMARY]['state']['machines']) == 20
+                if old_format == 4:
+                    assert saved[PRIMARY]['state']['fleet']['spent'] == {'ore': 8}
+                    assert len(saved[PRIMARY]['state']['fleet']['orders']) == 1
                 if old_format >= 2:
                     press('#slot')
                     press('#pause')
                     saved[SANDBOX] = read(SANDBOX)
                     assert saved[SANDBOX]['state']['paused']
-                    assert len(saved[SANDBOX]['state']['machines']) == 854
+                    assert len(saved[SANDBOX]['state']['machines']) == (972 if old_format == 4 else 854)
                     press('#slot')
             else:
                 for slot, old in saved.items():
                     if slot == SANDBOX:
                         press('#slot')
                     new = read(slot)
-                    assert old['version'] == old_format and new['version'] == 4
+                    assert old['version'] == old_format and new['version'] == 5
                     expected = page.evaluate('old=>FT.decode(JSON.stringify(old), old.at).state',old)
                     assert new['state'] == expected, f'{archive.name}: {slot} state differs'
                     for field in ('coins','paused','stage','tick','micros','work','recent'):
                         assert new['state'][field] == old['state'][field], field
-                    if old_format == 3:
+                    if old_format >= 3:
                         assert new['state']['commerce'] == old['state']['commerce']
+                    if old_format == 4:
+                        for k, v in old['state']['fleet'].items():
+                            assert new['state']['fleet'][k] == v, k
                     if slot == SANDBOX:
                         press('#slot')
                 press('#menu')

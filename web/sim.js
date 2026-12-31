@@ -1,7 +1,7 @@
 // Foundry Tide • headless single-player simulation. No timers, DOM or I/O.
 ;(function (root) {
   'use strict'
-  const VERSION = 4, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
+  const VERSION = 5, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
   const catalog = root.FTCatalog || (typeof require==='function' && require('./catalog.js'))
   if(!catalog)throw new Error('请在 sim.js 之前加载 catalog.js')
   const {regions,tech,projects,chapters}=catalog
@@ -390,7 +390,13 @@
       s.machines.map(m=>[m.age,m.item,m.from,m.accept,m.send,
         ...Object.values(m.buffer)])])
   }
-  function skipCycles(s,seen,i,steps) {
+  function service(s){
+    const sub=s.micros
+    s.micros=0
+    Dispatch.run(s,items)
+    s.micros=sub
+  }
+  function skipCycles(s,seen,i,steps,history) {
     const key=cycleKey(s)
     const old=seen.get(key)
     if(!old) {
@@ -402,6 +408,31 @@
     const loops=Math.floor((steps-i)/period)
     if(!loops) return 0
     const skipped=period*loops
+    // The repeating production cycle is independent of the fleet. Reuse
+    // only sales deltas, not the wallet or a previous market's decisions.
+    if(history){
+      const start=s.tick, interval=Dispatch.INTERVAL
+      const first=interval-start%interval
+      let prior=old.totals
+      const deltas=[]
+      const add=(at,totals)=>{
+        const change=[]
+        for(const k of itemKeys)if(totals[k]!==prior[k])change.push([k,totals[k]-prior[k]])
+        deltas.push({at,change})
+        prior=totals
+      }
+      for(let j=first;j<=period;j+=interval)add(j,history.get(old.i+j))
+      if((start%interval)!==0)add(period,s.totals)
+      for(let l=0;l<loops;l++){
+        for(const {at,change} of deltas){
+          s.tick=start+l*period+at
+          for(const [k,n] of change){s.totals[k]+=n;s.coins+=n*items[k].value}
+          if(s.tick%interval===0)service(s)
+        }
+      }
+      s.recent=s.recent.map(t=>t+skipped)
+      return skipped
+    }
     s.tick+=skipped
     s.recent=s.recent.map(t=>t+skipped)
     s.coins+=(s.coins-old.coins)*loops
@@ -420,9 +451,11 @@
     if(!steps) return
     const cache=topology(s)
     let seen=steps>=1280?new Map():null
+    const automatic=s.dispatch.active!==null||s.dispatch.rules.some(Boolean)
+    const history=automatic&&seen?new Map():null
     for(let i=0;i<steps;i++) {
       if(seen&&!watch&&i%320===0&&cache.active.length) {
-        const skipped=skipCycles(s,seen,i,steps)
+        const skipped=skipCycles(s,seen,i,steps,history)
         if(skipped) {
           i+=skipped
           seen=null
@@ -441,6 +474,11 @@
         while(expired<s.recent.length&&s.recent[expired]<=s.tick-240) expired++
         if(expired) s.recent.splice(0,expired)
         s.best=Math.max(s.best,s.recent.length)
+      }
+      if(automatic&&s.tick%Dispatch.INTERVAL===0){
+        if(watch&&watch(0))watch=null
+        if(history&&seen)history.set(i+1,{...s.totals})
+        service(s)
       }
       if(watch&&watch(i+1<steps?STEP-1:s.micros))watch=null
     }
@@ -541,7 +579,7 @@
   }
   function create() {
     const s={machines:[],coins:1000,stage:0,totals:count(),tick:0,micros:0,work:0,paused:false,
-      base:0,recent:[],best:0,tech:[],commerce:guild.init(),fleet:Voyages.init()}
+      base:0,recent:[],best:0,tech:[],commerce:guild.init(),fleet:Voyages.init(),dispatch:Dispatch.init()}
     for(const {x,z,type,dir} of initial) place(s,x,z,type,dir)
     advance(s,16)
     s.tick=0
@@ -613,7 +651,10 @@
   const modelKeys='type x z dir level item from progress age buffer accept send channel'.split(' ')
   const factoryKeys='machines coins stage totals tick micros work paused base recent best tech'.split(' ')
   const guildKeys=[...factoryKeys,'commerce']
-  const currentKeys=[...guildKeys,'fleet']
+  const fleetKeys=[...guildKeys,'fleet']
+  const currentKeys=[...fleetKeys,'dispatch']
+  const Dispatch=root.Dispatch||(typeof require==='function'&&require('./dispatch.js'))
+  if(!Dispatch)throw new Error('请在 sim.js 之前加载 dispatch.js')
   const Voyages=root.Voyages||(typeof require==='function'&&require('./voyages.js'))
   if(!Voyages)throw new Error('请在 sim.js 之前加载 voyages.js')
   const itemKeys=Object.keys(items)
@@ -644,7 +685,7 @@
     return s
   }
   function unpack(s,v) {
-    const expected=v===2?factoryKeys:v===3?guildKeys:currentKeys
+    const expected=v===2?factoryKeys:v===3?guildKeys:v===4?fleetKeys:currentKeys
     check(exactKeys(s,expected)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
     if(v<4) {
       check(exactKeys(s.totals,preNavigationItems)&&Array.isArray(s.tech)&&!s.tech.includes('navigation'))
@@ -677,6 +718,7 @@
     check(navigation||!s.totals.navigator)
     guild.validate(s)
     Voyages.validate(s,items)
+    Dispatch.validate(s,items,check)
     check(Array.isArray(s.recent)&&s.recent.length<=SIDE*SIDE*240)
     check(s.recent.every((tick,i)=>inRange(tick,s.tick,Math.max(0,s.tick-239))&&(!i||tick>=s.recent[i-1])))
     check(inRange(s.best,s.stage===5?Math.min(s.totals.core-s.base,SIDE*SIDE*240):0,s.recent.length))
@@ -709,17 +751,18 @@
     check(typeof json==='string'&&json.length<16*1024*1024)
     let data
     try { data=JSON.parse(json) } catch { check(false) }
-    check(exactKeys(data,['version','at','state'])&&[1,2,3,VERSION].includes(data.version)&&numeric(data.at)&&numeric(nowMs))
+    check(exactKeys(data,['version','at','state'])&&[1,2,3,4,VERSION].includes(data.version)&&numeric(data.at)&&numeric(nowMs))
     const state=data.version===1?migrate(data.state):unpack(data.state,data.version)
     if(data.version<3)state.commerce=guild.init()
     if(data.version<4)state.fleet=Voyages.init()
+    if(data.version<5)state.dispatch=Dispatch.init()
     validate(state,data.version)
     const seconds=state.paused?0:Math.max(0,Math.min(MAX_IDLE,(nowMs-data.at)/1000))
-    const before={...state.totals},wallet=state.coins
+    const before={...state.totals},wallet=state.coins,trips=state.dispatch.trips
     advance(state,seconds)
     const totals=count()
     for(const id of Object.keys(items)) totals[id]=state.totals[id]-before[id]
-    return {state,seconds,coins:state.coins-wallet,totals}
+    return {state,seconds,coins:state.coins-wallet,totals,sails:state.dispatch.trips-trips}
   }
   const FT={VERSION,SIDE,MAX_IDLE,D,types,items,deposits,orders,create,get,ports,exitDir,canPlace,place,remove,
     rotate,upgrade,upgradeCost,refund,demand,cycle,power,working,status,progress,advance,order,claim,encode,decode,

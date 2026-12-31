@@ -397,7 +397,7 @@ class World {
       }
       return {m,obj}
     })
-    if(fixed)this.r.setFixed(fixed)
+    if(fixed)this.r.setFixed(fixed,this.sectors)
     this.scene.updateMatrixWorld()
   }
   draw(s,dt,selected,hint,grid) {

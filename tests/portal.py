@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         p.goto(url)
         p.wait_for_function("film.readyState>=1")
         assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        assert p.evaluate("film.duration===28 && film.videoWidth===1280 && film.videoHeight===720")
+        assert p.evaluate("film.duration===30 && film.videoWidth===1280 && film.videoHeight===720")
         p.screenshot(path=out/f'home-{width}.png')
         p.locator('#watch').click()
         p.wait_for_function("film.currentTime>.25 && !film.paused")

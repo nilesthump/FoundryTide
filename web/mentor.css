@@ -1,0 +1,49 @@
+/* A short route on the existing coach. The menu remains available even when tips are off. */
+#mentorChip{background:#195b61;border:1px solid #67deca54;color:#a4ffeb;gap:0;padding:3px 10px;flex:none}
+#mentorChip:hover{background:#236c6e}
+#mentorChip[data-label="到港领款"]{background:var(--hi);color:#172d30}
+#mentorMenu{color:var(--teal)}
+#mentorPanel ol{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 0 15px;list-style:none;padding:0}
+#mentorPanel li{position:relative;display:grid;justify-items:center;gap:5px;text-align:center;font-size:12px;color:#b3ced7;font-weight:600}
+#mentorPanel li b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#1e495d;border:1px solid #396880}
+#mentorPanel li:not(:last-child)::after{position:absolute;content:"";left:calc(50% + 17px);width:calc(100% - 34px);height:2px;top:12px;background:#335669}
+#mentorPanel li.checked{color:var(--teal)}
+#mentorPanel li.checked b,#mentorPanel li.checked::after{background:#217568;border-color:#3dcab4;color:#d1fff2}
+#mentorPanel li.current{color:var(--hi)}
+#mentorPanel li.current b{color:#1d3846;background:var(--hi);border-color:#ffe099;box-shadow:0 0 0 4px #ffcc6619}
+.mentorCargo,#stockPreview{display:flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid #6adfc53b;border-radius:12px;background:linear-gradient(116deg,#155555,#113548)}
+.mentorCargo span{display:flex}
+#content .mentorCargo img,#content #stockPreview img{width:48px;height:48px;filter:drop-shadow(0 4px 3px #0a1b2d55)}
+.mentorCargo strong{font-size:22px}
+.mentorCargo em{margin-left:auto;color:#bce1e2;font-style:normal;font-size:13px}
+#content #mentorPanel h3{font-size:17px;color:#fff;margin:15px 0 4px}
+#content #mentorPanel p{margin:0;font-size:14px;line-height:1.65}
+#mentorPause{font-size:13px;color:#ffd79b;margin-top:10px}
+#mentorPanel button,#stockBuild,#stockCancel{min-height:42px}
+#stockPreview{justify-content:space-evenly;margin-top:7px}
+#stockPreview div{display:grid;justify-items:center;gap:4px}
+#stockPreview b{font-size:27px;color:var(--teal)}
+#content #stockPreview small{margin:0}
+@media(max-height:600px) and (orientation:landscape){
+  #mentorChip{padding:2px 5px}
+  #mentorChip span{display:none}
+  #coach #learn{line-height:1.26;min-width:0}
+  #mentorPanel ol{margin:0 0 7px}
+  #content #mentorPanel .mentorCargo img{width:34px;height:34px}
+  .mentorCargo{padding:3px 11px}
+  .mentorCargo strong{font-size:17px}
+  #content #mentorPanel h3{font-size:15px;margin:5px 0 2px}
+  #content #mentorPanel p{font-size:13px;line-height:1.45}
+  #mentorPanel button{margin-top:7px;min-height:36px}
+}
+@media(min-height:610px) and (max-height:650px) and (orientation:portrait){#coach{display:flex}}
+@media(max-width:365px){
+  #mentorChip{padding:2px 6px}
+  #coach #learn{padding-left:6px}
+  .mentorCargo{padding:9px;gap:6px}
+  .mentorCargo strong{font-size:18px}
+  #content .mentorCargo img{width:38px;height:38px}
+}
+/* A recent pause or claim may still have a toast when the next panel opens.
+   Keep it away from the purchase and cancel controls. */
+body:has(#veil:not([hidden]) :is(#mentorPanel,#stockPreview)) #message{top:auto;bottom:6px;padding:3px 11px;font-size:12px}

@@ -1,26 +1,44 @@
-# Android WebView 启动和重启回归
+# Android WebView 启动、覆盖安装和重启回归
 
 [Android WebView smoke](../.github/workflows/android-smoke.yml) 在带 KVM 的临时 Linux 主机上创建 Android 14（API 34）x86_64 模拟器。工作流在主分支推送或 PR 变更客户端、宿主、Android 测试或构建脚本时运行，也支持手动运行。查看 [Actions 运行记录](https://github.com/nilesthump/FoundryTide/actions/workflows/android-smoke.yml) 判断某次提交是否通过。
 
-## 测试覆盖
+## 版本与安装方式
 
-1. [驱动程序](../tests/android-smoke.py) 在独立临时目录复制原生宿主和构建工具，给副本的 MainActivity 加入探针。调用正式构建脚本，使用一次性测试证书签名。安装前检查签名、包结构、权限和 APK 里的全部游戏资产。资产与当前提交的 `web/` 逐字节比较。
+驱动使用 `git archive` 从 [v2.2.0 固定提交](https://github.com/nilesthump/FoundryTide/tree/66715bd84ca20ff1fc89c2df64f4bf53a1d79878) 读取旧版游戏资源、Android 宿主和版本声明。两份宿主都调用当前构建工具，不运行旧版构建脚本。单次任务生成一张有效期两天的临时证书，给两个临时 APK 签名。首次测试排除已有模拟器占用指定端口的情况。安装后用 `dumpsys package` 核对实际运行的版本。
+
+## 冷启动和恢复
+
+1. [驱动程序](../tests/android-smoke.py) 在独立临时目录复制原生宿主和构建工具，给副本的 MainActivity 加入探针。调用正式构建脚本。安装前检查签名、包结构、权限和 APK 里的全部游戏资产。包里的资源与各版本对应的 `web/` 逐字节比较。
 2. 在新建的模拟器上安装测试 APK，启动真实 Activity，让系统 WebView 加载 `file:///android_asset/index.html`。等待页面完成首帧、退出加载层、选择三维绘制后端并创建 19 台设备的主线存档。
 3. [页面探针](../tests/android-smoke.js) 在 WebView 内打开船队，等待第一批 8 份铁矿，确认白鹭号启航。关闭海图后依次点击补带、暂停、打开商会、选择稳健委托、签约和打开菜单。探针只读取存档，用游戏按钮执行操作。验证出货线上新增的传送带、暂停状态、有效的委托、在途货物和 20 台设备。
 4. 仅在一次性模拟器中把系统首次全屏提示标为已读，待窗口焦点指向游戏后，由 adb 向模拟器发送一次系统返回键，要求菜单关闭，游戏仍在前台，状态未改变。再通过系统 Home 键触发后台生命周期，停止应用进程并重新启动。
 5. 在新进程中重新检查画布、暂停按钮、存档、传送带、有效合同和未结算的航次。对比三个阶段的模拟拍数、拍内微秒、余额、设备数、合同编号和返航时刻。全部相等才判定通过。
 
-日志应依次出现 `EDIT_OK`、`BACK_OK`、`RESTORE_OK` 和 `PASS Android WebView`。对应日志同时显示实际绘制后端和状态摘要。失败时输出有限的模拟器日志与按标签过滤的 logcat 信息，不上传 APK、签名材料或用户存档。
+## 系统包管理器覆盖
+
+1. 在一次性模拟器上完成 v2.3.0 纯净安装及上述回归。移除这次测试安装，换成 v2.2.0，再执行上述回归并保留这份旧档。
+2. 应用强停后，使用 `adb install -r` 从版本码 4 原地覆盖为版本码 5。中间不卸载旧版、不清除数据、不导入测试档。
+3. 冷启动新 APK，检查存储的工厂格式由 4 升为 5。核对旧版模拟拍数、拍内微秒、余额、设备数、委托编号和预计返航时刻。要求保持暂停且铁矿回购量仍为 8。
+4. 用按钮恢复生产、切到四倍速、打开船队，等待归港后领取货款并暂停。验证不早于预计到港时间、在途数清零、灯塔湾首次结算且回购量没有重复扣减。
+5. 再次按 Home、强停和冷启动。核对模拟时钟、余额、完成航次、航运净利和耗用铁矿数，确保结算结果落盘。
+
+两次基础流程各输出 `EDIT_OK`、`BACK_OK`、`RESTORE_OK` 和 `PASS Android WebView`。覆盖阶段应依次出现 `UPGRADED_OK`、`RESUME_OK`、`SETTLED_OK` 和 `PASS Android in-place upgrade`。日志同时显示实际绘制后端和状态摘要。失败时输出有限的模拟器日志与按标签过滤的 logcat 信息，不上传 APK、签名材料或用户存档。
+
+## 沙盒与屏幕旋转
+
+结算重启后，用切槽按钮载入 972 台设备的工业沙盒。模拟器调用 `wm user-rotation` 在系统级转入横屏，等到 WebView 视窗和三维画布均变为横向后开始计时。连续生产至少 20 秒，再暂停并读取模拟时钟和航海仪出货量。两项都要增加。最后旋回竖屏，检查时钟、航海仪、资金和设备数与暂停时完全一致。
+
+依次检查 `SANDBOX_OK`、`LANDSCAPE_OK`、`RUNNING_OK`、`PORTRAIT_OK` 和 `PASS Android large factory`。横屏开始及生产结束后各从 `dumpsys meminfo` 读取一次应用进程的 PSS，无法读取时标为缺失。独立的 WebView 渲染进程未计入。两次读数仅供对照，无法确定峰值内存、是否泄漏或实体手机功耗。
 
 ## 测试范围和隔离
 
 - 工作流只申请仓库内容读取权限。使用 GitHub 托管主机的 Android SDK，以及官方 sdkmanager、avdmanager、emulator、adb 和 JDK，图标转换使用 Inkscape。
-- 仅临时 Java 副本调用 WebView 的 `evaluateJavascript`。不改正式源码和客户端资源，不暴露调试端口。独立生成的临时 PKCS12 在编译完成后移除，原版发布证书不参与此流程。模拟器数据目录和测试 APK 在任务结束时删除。
+- 仅临时 Java 副本调用 WebView 的 `evaluateJavascript`。不改正式源码和客户端资源，不暴露调试端口。独立生成的临时 PKCS12 在编译完成后移除，发布版签名材料不参与此流程。模拟器数据目录和测试 APK 在任务结束时删除。
 - 这项测试覆盖真实 Android 框架下的冷启动、程序内按钮、系统返回、进程重启和 WebView 本地存储。按钮由脚本触发，未覆盖手指命中、实际设备 GPU、厂商后台策略、正式 APK 的覆盖安装或长时间热稳定性。断言首帧和画布初始化也不能替代人工画面检查。
 
 ## 本地复现
 
-从项目根目录运行。只编译时需要 Python 3.10+、Bash、Inkscape、JDK 17 或 21、Android 36 SDK 及 Build Tools 35.0.1。设置 `ANDROID_HOME` 指向 SDK 根目录。
+从包含上述固定提交的 Git 仓库根目录运行。CI 检出完整历史。只编译时需要 Python 3.10+、Bash、Inkscape、JDK 17 或 21、Android 36 SDK 及 Build Tools 35.0.1。设置 `ANDROID_HOME` 指向 SDK 根目录。
 
 ```sh
 python3 -u -B tests/android-smoke.py --build-only

@@ -1,0 +1,81 @@
+#control{background:#224d58;color:var(--teal);border:1px solid #56a5a9}
+#veil.controlRoom article{width:min(928px,96vw);max-height:94vh;background:linear-gradient(128deg,#11384b,#092234 74%);padding:15px 22px 22px}
+#ctrlDesk{font-size:14px;font-variant-numeric:tabular-nums;color:#eaf6f7}
+#ctrlDesk :is(h3,b){font-weight:700}
+#ctrlDesk small,#ctrlStatus{font-size:12px;line-height:1.6;margin:0;color:#a9c9d4}
+#ctrlDesk :is(button,input){min-width:0;border:1px solid #365765;border-radius:9px;background:#193d51;transition:background .15s;line-height:1.4;font-size:14px;padding:8px 12px;min-height:39px}
+#ctrlDesk button:hover:not(:disabled){background:#28596b}
+#ctrlDesk button[aria-pressed="true"]{background:#135259;border-color:#4ed5c3;color:#83f7e5}
+#ctrlDesk button.primary,#ctrlDesk .raceCard button:enabled{background:var(--hi);color:var(--ink);border-color:var(--hi)}
+#ctrlDesk .stopSchedule{width:100%;color:#ffa992;background:#512f32;border-color:#a66154}
+.ctrlNav,.ctrlBoats,.simActions,.segments,.raceLive,.ctrlAmounts{display:flex;gap:8px}
+#ctrlDesk .ctrlNav button{min-width:84px}
+#ctrlDesk #controlBack{margin-left:auto;background:none;color:#f4cd82}
+#ctrlStatus{padding:11px 2px;color:#ffdc92}
+.ctrlBoats{margin-bottom:12px}
+#ctrlDesk .ctrlBoats button{justify-content:start;width:33.33%;flex-grow:1;text-align:left;gap:8px;padding:6px 12px;min-height:58px;white-space:normal}
+.ctrlBoats img{width:46px;height:38px;object-fit:contain}
+#ctrlDesk .ctrlBoats small{line-height:1.3}
+#ctrlDesk .finePrint{margin-top:12px}
+.ctrlColumns,.ctrlPorts,.raceGrid,.ctrlStats{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ctrlPanel,.raceCard{padding:16px;background:#0b2839;border-radius:13px;border:1px solid #315365;min-width:0}
+#ctrlDesk h3{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;margin:0 0 10px;color:#f1f7f9}
+#ctrlDesk h3 span{color:#ffd082;font-size:13px;letter-spacing:.4px}
+.ctrlPorts{gap:6px;margin-bottom:14px}
+#ctrlDesk .ctrlPorts button{display:flex;justify-content:space-between;align-items:center;font-size:13px;flex-wrap:wrap;gap:1px 5px;padding:8px 10px}
+#ctrlDesk .ctrlPorts b{color:#dbedf4;font-size:12px}
+#ctrlDesk .ctrlPorts [aria-pressed="true"] b{color:var(--teal)}
+#ctrlDesk .ctrlPorts [aria-pressed="false"]{background:#0c2333;color:#9cb3c0}
+#ctrlDesk :is(.segments,.simActions) button{flex:1;padding:7px 4px;font-size:13px}
+#ctrlDesk #modeTip{margin-top:9px}
+.ctrlAmounts{margin:14px 0;font-size:12px;color:#aac5ce}
+.ctrlAmounts label{flex:1;min-width:0}
+#ctrlDesk input{margin-top:4px;width:100%;display:block;background:#081e2d;color:#f7dd9c;user-select:text;touch-action:auto;font:inherit;font-size:16px;font-weight:700;appearance:textfield;color-scheme:dark}
+#ctrlDesk input:invalid{border-color:#ff907a}
+#ctrlPlan,.raceInfo{font-size:13px;line-height:1.55;color:#87f0db;border-radius:9px;background:#0e414c;padding:9px 12px}
+#trialPreview{color:#b7d0d6;font-size:13px;line-height:1.55;margin:13px 0}
+.raceGrid,.ctrlStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}
+.raceCard{display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.55;padding:13px 15px}
+#ctrlDesk .raceCard h3{margin-bottom:0}
+#ctrlDesk .raceCard button{margin-top:auto;min-height:33px;padding:5px 7px;font-size:13px}
+.raceCard.inRace{border-color:#73e3d1;background:#144852}
+.raceLive{align-items:center;justify-content:space-between;flex-wrap:wrap}
+.raceLive span{flex:1 1 170px;color:#dbe9ed}
+#ctrlDesk .raceLive button{padding:5px 8px;font-size:13px;min-height:32px}
+.routeBars{display:flex;justify-content:space-evenly;text-align:center;align-items:flex-end;padding:15px 0 10px;gap:5px}
+.routeBars>div{flex:1;min-width:0}
+.routeBars>div>div{height:115px;position:relative;background:#0a2130;border-radius:6px;margin:6px 0}
+.routeBars i{position:absolute;bottom:0;left:10%;width:80%;border-radius:5px;background:linear-gradient(#5de5d2,#146e81)}
+.ctrlStats{text-align:center;padding:12px 0;background:#11384b;border-radius:10px;color:#ffd889;margin-bottom:10px}
+.logRow{font-size:13px;display:grid;grid-template-columns:1.5fr repeat(3,1fr);text-align:right;align-items:center;padding:7px 0;border-top:1px solid #2a4858;gap:3px}
+.logRow span:first-child{text-align:left}
+.logRow b{color:#74e4d5}
+@media(max-width:740px){
+ #veil.controlRoom article{padding:10px 12px 14px}
+ .ctrlColumns,.raceGrid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .raceGrid{grid-template-columns:repeat(auto-fit,minmax(min(222px,100%),1fr))}
+ .ctrlPanel{padding:11px}
+ .ctrlBoats,.ctrlNav,.segments{gap:5px}
+ #ctrlDesk .ctrlBoats button{padding:5px 7px;font-size:12px}
+ #ctrlDesk .ctrlNav button{min-width:0;flex:auto;font-size:13px;padding:6px}
+ #ctrlDesk .ctrlPorts button{padding:5px 7px;min-height:40px}
+ #ctrlDesk .ctrlPorts b,#ctrlDesk .ctrlBoats small,#ctrlDesk .routeBars small{font-size:11px}
+ #ctrlDesk .ctrlBoats button:not(:only-child) img{display:none}
+ #ctrlDesk h3{font-size:14px}
+ #ctrlDesk .ctrlBoats{margin-bottom:7px}
+ #ctrlStatus{padding:7px 1px}
+ #ctrlDesk .ctrlNav #controlBack{flex:0 0 auto}
+ #ctrlDesk .ctrlAmounts{margin:9px 0}
+ .logRow{font-size:12px}
+}
+@media(max-width:450px){
+ .captain{gap:4px;flex-wrap:wrap}
+ .captain button{padding:7px 6px}
+}
+@media(max-width:359px){
+ #ctrlDesk :is(.segments,.simActions) button{font-size:12px}
+ #ctrlDesk .ctrlPorts button{font-size:12px}
+ .ctrlStats{gap:3px;font-size:12px}
+ .captain button{font-size:11px;padding:7px 4px}
+}
+body:has(#veil.controlRoom:not([hidden])) #message{top:auto;bottom:5px;font-size:12px;padding:5px 12px}

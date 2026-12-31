@@ -1,4 +1,4 @@
-"""Build a disposable test host, launch on an isolated AVD and verify cold restore."""
+"""Exercise a fresh APK and a real in-place upgrade on a disposable Android AVD."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -10,11 +10,15 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 import time
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "io.github.nilesthump.foundrytide"
 IMAGE = "system-images;android-34;google_apis;x86_64"
 PORT = 5580
+# Pin the exact v2.2.0 revision. No scripts, hooks or build tools are run from it.
+PREVIOUS = "66715bd84ca20ff1fc89c2df64f4bf53a1d79878"
+COMPONENT = PACKAGE + "/.MainActivity"
 
 
 def run(args, *, output=False, timeout=90, **kwargs):
@@ -22,13 +26,16 @@ def run(args, *, output=False, timeout=90, **kwargs):
                           stdout=subprocess.PIPE if output else None, **kwargs).stdout
 
 
-def test_host(tree):
+def test_host(tree, schema):
     # One hook in a temporary Java source tree. No exported debugging endpoint.
     path = tree/"native/android/MainActivity.java"
     launch = "game.loadUrl(START);"
     java = path.read_text(encoding="utf-8")
     assert java.count(launch) == 1
-    java = java.replace(launch, launch + '\n        probe(getIntent().getBooleanExtra("restore", false) ? "restore" : "edit", 0);')
+    java = java.replace(launch, launch + """
+        probe(getIntent().getBooleanExtra("upgraded", false) ? "upgraded" :
+              getIntent().getBooleanExtra("settled", false) ? "settled" :
+              getIntent().getBooleanExtra("restore", false) ? "restore" : "edit", 0);""")
     for marker, detail in [
         ("private void requestBack() {", '"Back dispatched, paused=" + paused + " pending=" + backPending'),
         ("public void onReceiveValue(String handled) {", '"WebView Back result=" + handled'),
@@ -49,7 +56,7 @@ def test_host(tree):
         game.postDelayed(new Runnable() {
             public void run() {
                 if (isFinishing() || isDestroyed()) return;
-                String expression = SCRIPT + "('" + phase + "')";
+                String expression = SCRIPT + "('" + phase + "', SCHEMA)";
                 game.evaluateJavascript(expression, new ValueCallback<String>() {
                     public void onReceiveValue(String value) {
                         if (value == null || "null".equals(value) || value.contains("WAIT")) {
@@ -58,6 +65,11 @@ def test_host(tree):
                         }
                         android.util.Log.i("FT_SMOKE", value);
                         if (value.contains("EDIT_OK")) probe("back", 0);
+                        if (value.contains("UPGRADED_OK")) probe("resume", 0);
+                        if (value.contains("SETTLED_OK")) probe("sandbox", 0);
+                        if (value.contains("SANDBOX_OK")) probe("landscape", 0);
+                        if (value.contains("LANDSCAPE_OK")) probe("running", 0);
+                        if (value.contains("RUNNING_OK")) probe("portrait", 0);
                     }
                 });
             }
@@ -65,30 +77,53 @@ def test_host(tree):
     }
 }
 """
-    path.write_text(java.rstrip()[:-1] + probe.replace("SCRIPT", json.dumps(script, ensure_ascii=False)),
+    path.write_text(java.rstrip()[:-1] + probe.replace("SCHEMA", str(schema)).replace("SCRIPT", json.dumps(script, ensure_ascii=False)),
                     encoding="utf-8")
 
 
+def build_host(tree, env, *, previous=False):
+    tree.mkdir(mode=0o700)
+    if previous:
+        # Extract only the exact runtime sources and version declarations.
+        # No network or working-tree changes. Fail closed on missing history.
+        bundle = tree / "source.zip"
+        run(["git", "archive", "--format=zip", "-o", bundle, PREVIOUS, "--",
+             "web", "native/icon.svg", "native/android", "native/windows/app.rc",
+             "native/windows/app.manifest", "native/windows/README.txt"], cwd=ROOT)
+        with ZipFile(bundle) as z:
+            z.extractall(tree)
+        web = tree / "web"
+    else:
+        shutil.copytree(ROOT / "native", tree / "native")
+        web = ROOT / "web"
+    tools = tree / "tools"
+    tools.mkdir()
+    for name in ("native-build.sh", "native-check.py"):
+        shutil.copyfile(ROOT / "tools" / name, tools / name)
+    test_host(tree, 4 if previous else 5)
+    build_env = dict(env, FOUNDRY_DIST=str(tree/"packages"), FOUNDRY_WEB=str(web))
+    run(["bash", tools/"native-build.sh", "android"], env=build_env, timeout=150)
+    apk, = (tree/"packages").glob("*.apk")
+    print(f"Temporary {apk.name} compiled with matching Web assets.", flush=True)
+    return apk
+
+
 def build(work):
-    work.mkdir(mode=0o700)
-    for name in ("native", "tools"):
-        shutil.copytree(ROOT/name, work/name)
-    test_host(work)
+    # Both instrumented hosts use the same short-lived, job-local key.
     key = work/"test.p12"
-    env = dict(os.environ, FOUNDRY_DIST=str(work/"packages"), FOUNDRY_WEB=str(ROOT/"web"),
-               FOUNDRY_SIGNING_KEY=str(key), FOUNDRY_KEY_PASS=secrets.token_hex(24))
+    env = dict(os.environ, FOUNDRY_SIGNING_KEY=str(key), FOUNDRY_KEY_PASS=secrets.token_hex(24))
     env.pop("FOUNDRY_CERT_SHA256", None)
     try:
         run(["keytool", "-genkeypair", "-storetype", "PKCS12", "-alias", "foundry",
              "-keystore", key, "-storepass:env", "FOUNDRY_KEY_PASS", "-keyalg", "RSA",
              "-keysize", "2048", "-validity", "2", "-dname", "CN=Foundry Tide CI only",
              "-noprompt"], env=env)
-        run(["bash", work/"tools/native-build.sh", "android"], env=env, timeout=150)
+        previous = build_host(work/"previous", env, previous=True)
+        current = build_host(work/"current", env)
+        assert previous.name == "FoundryTide-2.2.0-Android.apk" and previous.name != current.name
+        return previous, current
     finally:
         key.unlink(missing_ok=True)
-    apk, = (work/"packages").glob("*.apk")
-    print("Test host compiled. Client assets match web/ byte for byte.", flush=True)
-    return apk
 
 
 def adb(*args, **kwargs):
@@ -103,6 +138,8 @@ def emulator(work):
     run(["avdmanager", "create", "avd", "--name", "foundry-ci", "--package", IMAGE,
          "--device", "pixel_2"], env=env, input="no\n")
     run(["adb", "start-server"])
+    if f"emulator-{PORT}\t" in run(["adb", "devices"], output=True):
+        raise RuntimeError("Disposable AVD port is already in use")
     log = work/"emulator.log"
     with log.open("wb") as output:
         device = subprocess.Popen(["emulator", "-avd", "foundry-ci", "-port", str(PORT),
@@ -173,11 +210,24 @@ def focus_info():
     return any("mCurrentFocus=" in line and PACKAGE in line for line in lines)
 
 
+def stop_app():
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)  # let Chromium flush DOM storage after the real onPause
+    adb("shell", "am", "force-stop", PACKAGE)
+
+
+def check_version(apk):
+    version = apk.name.split("-")[1]
+    info = adb("shell", "dumpsys", "package", PACKAGE, output=True)
+    assert "versionName=" + version in info, "Unexpected package after install"
+    print("Installed version", version, flush=True)
+
+
 def check_app(apk):
     adb("install", apk)
+    check_version(apk)
     adb("logcat", "-c")
-    component = PACKAGE+"/.MainActivity"
-    adb("shell", "am", "start", "-W", "-n", component)
+    adb("shell", "am", "start", "-W", "-n", COMPONENT)
     before = await_probe("EDIT")
     # Use a real system key once the app owns input, never a JS substitute.
     for _ in range(15):
@@ -188,12 +238,54 @@ def check_app(apk):
         raise RuntimeError("Foreground window did not receive focus")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     assert before == await_probe("BACK"), "Back should dismiss the menu without changing the factory"
-    adb("shell", "input", "keyevent", "KEYCODE_HOME")
-    time.sleep(2)  # let Chromium flush DOM storage after the real onPause
-    adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "am", "start", "-W", "-n", component, "--ez", "restore", "true")
+    stop_app()
+    adb("shell", "am", "start", "-W", "-n", COMPONENT, "--ez", "restore", "true")
     assert before == await_probe("RESTORE"), "Cold launch changed a paused snapshot"
     print("PASS Android WebView: 20 machines, paused guild job and outbound ship, system Back, cold restart", flush=True)
+    stop_app()
+    return before
+
+
+def check_upgrade(previous, current):
+    # Validate current clean first. Only that disposable installation is
+    # removed. The baseline and its data stay in place across the upgrade.
+    check_app(current)
+    adb("uninstall", PACKAGE)
+    before = check_app(previous)
+    adb("logcat", "-c")
+    adb("install", "-r", current)
+    check_version(current)
+    adb("shell", "am", "start", "-W", "-n", COMPONENT, "--ez", "upgraded", "true")
+    assert before == await_probe("UPGRADED"), "Upgrade changed the paused factory"
+    after = await_probe("RESUME")
+    assert int(after.split("/")[0]) >= int(before.split("/")[-1]), "Arrival before ETA"
+    stop_app()
+    adb("shell", "am", "start", "-W", "-n", COMPONENT, "--ez", "settled", "true")
+    assert after == await_probe("SETTLED"), "First voyage receipt changed on restart"
+    print("PASS Android in-place upgrade: v2.2.0, adb install -r, migrated job, voyage, receipt, cold restart", flush=True)
+
+
+def memory_sample(label):
+    # The app process does not include the separate WebView renderer.
+    info = adb("shell", "dumpsys", "meminfo", PACKAGE, output=True, timeout=15)
+    match = re.search(r"TOTAL PSS:\s*(\d+)", info) or re.search(r"^\s*TOTAL\s+(\d+)", info, re.M)
+    value = match[1] + " KiB" if match else "not reported"
+    print(f"Android app PSS ({label}) = {value}", flush=True)
+
+
+def check_sandbox():
+    before = await_probe("SANDBOX")
+    adb("shell", "wm", "user-rotation", "lock", "1")
+    await_probe("LANDSCAPE")
+    memory_sample("landscape")
+    after = await_probe("RUNNING")
+    memory_sample("after 20s")
+    start = [int(v) for v in before.split("/")]
+    end = [int(v) for v in after.split("/")]
+    assert end[0] > start[0] and end[1] > start[1], "Sandbox failed to advance and ship goods"
+    adb("shell", "wm", "user-rotation", "lock", "0")
+    assert after == await_probe("PORTRAIT"), "Rotation changed the paused factory"
+    print("PASS Android large factory: 972 machines, landscape production, portrait restore", flush=True)
 
 
 def main():
@@ -205,12 +297,13 @@ def main():
     with TemporaryDirectory(prefix="foundry-avd-") as directory:
         work = Path(directory)
         if args.build_only:
-            build(work/"host")
+            build(work)
             return
         with emulator(work) as device:
-            apk = build(work/"host")  # build in parallel with boot
+            previous, current = build(work)  # build in parallel with boot
             wait_boot(device)
-            check_app(apk)
+            check_upgrade(previous, current)
+            check_sandbox()
 
 
 if __name__ == "__main__":

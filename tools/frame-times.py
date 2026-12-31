@@ -9,7 +9,7 @@ cli = argparse.ArgumentParser(description=__doc__)
 cli.add_argument('--web', type=Path, default=root/'web', help='unpacked web/ directory for comparison')
 modes = cli.add_mutually_exclusive_group()
 modes.add_argument('--draw-cost', action='store_true', help='time the sandbox draw itself under a controlled animation clock')
-modes.add_argument('--compare', type=Path, metavar='REFERENCE_WEB', help='compare 16 full canvas frames with a reference using identical game content')
+modes.add_argument('--compare', type=Path, metavar='REFERENCE_WEB', help='compare 16 full canvas frames plus 4 post-drag frames using identical game content')
 args = cli.parse_args()
 entry = (args.web/'index.html').resolve().as_uri()
 
@@ -33,21 +33,26 @@ def draw_cost(browser):
       nextPaint(clock+=100)
     }""")
     assert page.locator('#view').get_attribute('data-render') == 'cpu'
-    for scene in ['day','night','pan']:
+    for scene in ['day','night','pan','cross','jump']:
         samples = page.evaluate("""scene=>{
           rig.lightMode=scene==='night'?'night':'day'
           ms.length=0
           const home=rig.target.clone()
           for(let i=0;i<50;i++){
             if(scene==='pan')rig.center(home.x+1.5*Math.sin(i*.12),home.z)
+            if(scene==='cross')rig.center(11+i*.64,54)
+            if(scene==='jump')rig.focus(FT.regions[[4,5,8,11][i%4]],.62)
             nextPaint(clock+=62.5)
           }
           if(ms.length!==50)throw Error('Unexpected draw loop cadence: '+ms.length)
-          return ms.slice(10)
+          const sample=ms.slice(10)
+          rig.center(home.x,home.z)
+          return sample
         }""",scene)
         samples.sort()
         print('sandbox',scene,'draw_samples',len(samples),
-              'median_ms',round((samples[19]+samples[20])/2,1),'p95_ms',round(samples[37],1),flush=True)
+              'median_ms',round((samples[19]+samples[20])/2,1),'p95_ms',round(samples[37],1),
+              'mean_ms',round(sum(samples)/40,1),flush=True)
     page.close()
 
 
@@ -85,9 +90,26 @@ def compare_frames(browser):
         }""",i) for page in pages]
         if frames[0] != frames[1]:
             raise AssertionError(f'Canvas differs from reference at frame {i}')
+    # Subpixel sampling while dragging is deliberately different. Compare
+    # the very first unshifted frame afterwards at four camera orientations.
+    for turn in range(4):
+        frames = [page.evaluate('''turn=>{
+          const w=sceneWorld
+          w.turn()
+          w.lightMode=turn%2?'night':'day'
+          w.focus(FT.regions[4],.78)
+          for(let j=0;j<=12;j++){
+            if(j<12)w.center(11+j*.81,54+1.2*Math.sin(j*.7))
+            FT.advance(sim,.161)
+            w.draw(sim,.161,{x:11,z:54},null,j%2===0)
+          }
+          return vcanvas.toDataURL('image/png')
+        }''',turn) for page in pages]
+        if frames[0] != frames[1]:
+            raise AssertionError(f'Post-drag mismatch at turn {turn}')
     for page in pages:
         page.close()
-    print('PASS 16 matching CPU canvas frames')
+    print('PASS 16 matching CPU canvas frames plus 4 post-drag frames')
 
 
 def live_loop(browser):

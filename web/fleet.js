@@ -40,6 +40,7 @@ function chart(s,selected){
 }
 function install(game){
   const current=()=>game.state
+  const room=root.Control.install(game,j=>{ship=j;n=1;last=current();show()})
   let ship=0,id=0,n=1,last=null,displayed=''
   const finish=r=>{
     if(r.ok){game.save();game.cue('claim');game.update()}
@@ -73,12 +74,13 @@ function install(game){
     const moneyLine='<div class="return"><span>装船与燃料 <b>−'+money(q.cost)+'</b></span><span>回款 <b>'+money(q.gross)+'</b></span><span>净利 <b class="'+(q.net>=0?'high':'low')+'">'+signed(q.net)+'</b></span></div>'
     const locked=!o&&q.ok===false
     const picking='<div class="loadAmount"><span>装载批数</span>'+Array.from({length:V.capacity(f.berths[ship])},(_,i)=>'<button data-load="'+(i+1)+'" aria-pressed="'+(n===i+1)+'">'+(i+1)+'</button>').join('')+'<span>'+q.seconds+' 秒</span></div>'
-    const target=o?'<div class="sailing"><b id="eta"></b><div class="strip"><i id="seaProgress"></i></div></div><button id="unload" class="action primary" '+(q.ready?'':'disabled')+'>结算回款</button>':
+    const managed=s.dispatch.rules[ship]
+    const target=managed?'<button class="action primary" id="ctrlCurrent">已排班 · 查看调度 →</button>':o?'<div class="sailing"><b id="eta"></b><div class="strip"><i id="seaProgress"></i></div></div><button id="unload" class="action primary" '+(q.ready?'':'disabled')+'>结算回款</button>':
       '<button id="embark" class="action primary" '+(locked?'disabled':'')+'>'+(locked?q.message:'核对并启航 →')+'</button>'
     const detail='<aside class="manifest">'+nav+(o?'':picking)+cargo(s,q.need,!!o)+moneyLine+target+'</aside>'
     const outlook=Array.from({length:5},(_,i)=>'<span>'+(i?'第 '+i+' 轮':'当前')+'<b>'+V.price(s,id,i)+'%</b></span>').join('')
     const right='<div class="marketSeries">'+outlook+'</div><div class="marketMeta"><b id="seaClock"></b><span>不再发船时的报价</span></div>'
-    const below='<div class="captain"><button id="seaBook">航海日志 · 规则</button><button id="findCargo">'+(id===5?'定位航海仪产线':'前往供货港')+' ↗</button></div>'
+    const below='<div class="captain"><button id="seaBook">航海日志</button><button id="control" title="自动调度 J">自动调度</button><button id="findCargo">'+(id===5?'定位航海仪产线':'前往供货港')+' ↗</button></div>'
     pane('远洋船队',status(s)+selectBoat(s)+'<div id="dispatch"><section>'+chart(s,id)+right+'</section>'+detail+'</div>'+below,keep)
     buttons('boat',i=>{ship=i;n=1;show(true)})
     buttons('destination',i=>{
@@ -86,6 +88,7 @@ function install(game){
       id=i;show(true)
     })
     buttons('load',k=>{n=k;show(true)})
+    on('control',()=>room.open(ship));on('ctrlCurrent',()=>room.open(ship))
     on('yard',yard);on('seaBook',guide)
     on('findCargo',()=>{
       if(id===5){
@@ -141,13 +144,13 @@ function install(game){
     for(const k of Object.keys(V.ports[id].cargo))set('supply-'+k,'可购 '+money(V.stock(s,k)))
     f.berths.forEach((_,i)=>{
       const o=f.orders.find(t=>t.ship===i)
-      if(!o)return
+      if(!o){if(s.dispatch.rules[i])set('boat'+i,'自动 · 待命');return}
       const m=V.manifest(s,F.items,o),p=paths[o.id]
-      set('boat'+i,m.ready?'已到港':clock(m.left)+' · '+V.ports[o.id].name)
+      set('boat'+i,(s.dispatch.rules[i]?'自动 · ':'')+(m.ready?'已到港':clock(m.left)+' · '+V.ports[o.id].name))
       if(i===ship){
         set('eta',m.ready?'货款可结算':(s.paused?'已暂停 · ':'返港还需 ')+clock(m.left))
-        $('unload').disabled=!m.ready
-        $('seaProgress').style.width=(m.progress*100)+'%'
+        if($('unload'))$('unload').disabled=!m.ready
+        if($('seaProgress'))$('seaProgress').style.width=(m.progress*100)+'%'
       }
       const t=1-Math.abs(1-m.progress*2)
       const [x,y]=p.point(t),[a,b]=p.point(t+.005)
@@ -156,30 +159,32 @@ function install(game){
   }
   function signature(s){
     const f=s.fleet
-    if(f.orders.some(o=>o.ship===ship))return 'ship-'+Math.floor(s.tick/360)
+    if(f.orders.some(o=>o.ship===ship))return 'ship-'+Math.floor(s.tick/360)+'/'+f.orders.map(o=>o.ship+'-'+o.start).join(',')
     const q=V.quote(s,F.items,ship,id,n)
-    return q.key+' '+q.message
+    return q.key+' '+q.message+' '+f.orders.map(o=>o.ship+'-'+o.start).join(',')+' '+s.dispatch.trips
   }
   function refresh(){
     const s=current(),f=s.fleet
-    const arrived=f.orders.filter(o=>V.ready(s,o)).length
-    set('fleetLabel',arrived?'到港':f.orders.length?'在航':'船队')
+    room.refresh()
+    const arrived=f.orders.filter(o=>!s.dispatch.rules[o.ship]&&V.ready(s,o)).length
+    set('fleetLabel',arrived?'到港':s.dispatch.rules.some(Boolean)?'调度':f.orders.length?'在航':'船队')
     $('fleet').classList.toggle('due',!!arrived)
     if(!$('veil').hidden&&$('dispatch')){
       if(signature(s)!==displayed)show(true)
       else tick(s)
     }
   }
-  function open(){
+  function open(destination){
     const s=current(),f=s.fleet
     if(last!==s){ship=0;id=s.stage>=25?4:0;last=s;n=1}
-    const ready=f.orders.find(o=>V.ready(s,o))
-    if(ready)ship=ready.ship
+    const ready=f.orders.find(o=>!s.dispatch.rules[o.ship]&&V.ready(s,o))
+    if(Number.isInteger(destination)){id=destination;ship=0;n=1}
+    else if(ready)ship=ready.ship
     if(ship>=f.berths.length)ship=0
     show()
   }
   on('fleet',open)
-  return {open,refresh}
+  return {open,refresh,control:()=>room.open(0)}
 }
 root.Fleet={install}
 })(globalThis,globalThis.FT,globalThis.Voyages)

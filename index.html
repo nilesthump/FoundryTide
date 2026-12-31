@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071f2e">
-<title>潮汐铸造 · 远洋船队 | Foundry Tide</title>
-<meta name="description" content="单机 3D 工业自动化游戏。在十二座海港架设生产线，装配航海仪，派船到六处外港贸易。浏览器直接玩，或下载 Windows 与 Android 版。">
+<title>潮汐铸造 · 自动调度 | Foundry Tide</title>
+<meta name="description" content="单机 3D 工业自动化游戏。在十二座海港架设生产线，装配航海仪，设置三船自动排班，征战九场航运赛。浏览器直接玩，或下载 Windows 与 Android 版。">
 <link rel="icon" href="web/icon.svg">
-<link rel="stylesheet" href="./site/port.css?v=2.2.0">
+<link rel="stylesheet" href="./site/port.css?v=2.3.0">
 </head>
 <body>
 <header id="top">
@@ -17,30 +17,30 @@
 <main>
  <section class="launch">
   <div class="intro">
-   <div class="kicker"><i></i> V2.2.0　远洋船队</div>
+   <div class="kicker"><i></i> V2.3.0　自动调度</div>
    <h1>潮汐铸造</h1>
    <div class="sub">FOUNDRY TIDE</div>
-   <p>把十二座海港连成一座工厂。极光群岛正高价收购航海仪，你会让白鹭号满载出航，还是等下一轮报价？</p>
+   <p>船队已经归港，下一班去哪？给三艘船分配航线，试算收益，留够扩厂资金。离开游戏后，工厂和船队也能继续运转。</p>
    <div class="actions">
-    <a class="button accent" href="web/index.html?v=2.2.0&amp;mode=sandbox">接管工业沙盒 <span>↗</span></a>
-    <a class="button" href="web/index.html?v=2.2.0&amp;mode=campaign">进入主线 <span>→</span></a>
+    <a class="button accent" href="web/index.html?v=2.3.0&amp;mode=sandbox">接管工业沙盒 <span>↗</span></a>
+    <a class="button" href="web/index.html?v=2.3.0&amp;mode=campaign">进入主线 <span>→</span></a>
    </div>
    <div class="save">浏览器直接玩　/　两个模式独立保存</div>
   </div>
   <div class="screen" id="gameplay">
-   <div class="readout"><b><i></i> 实机演示</b><span>游戏内录制　·　00:28</span></div>
+   <div class="readout"><b><i></i> 实机演示</b><span>游戏内录制　·　00:30</span></div>
    <div class="player">
-    <video id="film" playsinline controls preload="metadata" poster="site/voyages.jpg" aria-label="潮汐铸造实机演示" src="site/voyages.mp4"></video>
+    <video id="film" playsinline controls preload="metadata" poster="site/dispatch.jpg" aria-label="潮汐铸造实机演示" src="site/dispatch.mp4"></video>
     <button id="watch" aria-label="播放实机演示"><svg viewBox="0 0 24 24"><path d="M6 3 L21 12 L6 21 Z"/></svg></button>
    </div>
    <nav class="chapters" aria-label="跳到演示片段">
-    <button data-t="0" class="active"><span>00:00</span>航海仪产线</button>
-    <button data-t="5"><span>00:05</span>远洋特供</button>
-    <button data-t="10"><span>00:10</span>选港装船</button>
-    <button data-t="16"><span>00:16</span>出航回款</button>
-    <button data-t="24"><span>00:24</span>夜航船厂</button>
+    <button data-t="0" class="active"><span>00:00</span>船厂巡航</button>
+    <button data-t="5"><span>00:05</span>首航向导</button>
+    <button data-t="10"><span>00:10</span>试算排班</button>
+    <button data-t="16"><span>00:16</span>限时挑战</button>
+    <button data-t="24"><span>00:24</span>航运账本</button>
    </nav>
-   <a id="fallback" hidden href="site/voyages.mp4">下载 MP4 录像 ↗</a>
+   <a id="fallback" hidden href="site/dispatch.mp4">下载 MP4 录像 ↗</a>
   </div>
  </section>
  <div class="numbers">
@@ -54,9 +54,9 @@
   <div class="kicker">01　/　INDUSTRY</div>
   <h2>从一座港口到整片群岛</h2>
   <div class="cards">
-   <article><img src="web/icons/miner.png" alt=""><h3>建立第一条产线</h3><p>补上断开的传送带，检查物料朝向。低潮会拖慢缺电的工厂，给风机留出余量。</p><a href="web/index.html?v=2.2.0&amp;mode=campaign">进入初潮港 →</a></article>
+   <article><img src="web/icons/miner.png" alt=""><h3>建立第一条产线</h3><p>跟着首航向导补好断带、交付铁锭。用八份铁矿跑一趟灯塔湾，收回第一笔货款。</p><a href="web/index.html?v=2.3.0&amp;mode=campaign">进入初潮港 →</a></article>
    <article><img src="web/icons/etcher.png" alt=""><h3>扩大生产</h3><p>沿着航线追踪卡住的物料，把跑通的产线存成蓝图。旋转图纸，检查预算，在下一座岛复制投产。</p><a href="https://github.com/nilesthump/FoundryTide/blob/main/docs/workshop.md">查看建造手册 ↗</a></article>
-   <article><img src="web/icons/navigator.png" alt=""><h3>组建远洋船队</h3><p>六座外港每 90 秒换价。连续运往同一港口会压低报价。轮换航线、收集航印，为三艘货船扩舱提速。</p><a href="web/index.html?v=2.2.0&amp;mode=sandbox">进入工业沙盒 →</a></article>
+   <article><img src="web/icons/navigator.png" alt=""><h3>安排下一班船</h3><p>利润优先、均衡轮航，还是抢跑赛程？比较六港报价，设定资金底线，挑战九场赛程的 27 颗星。</p><a href="web/index.html?v=2.3.0&amp;mode=sandbox">进入工业沙盒 →</a></article>
   </div>
  </section>
  <section class="section" id="download">
@@ -64,11 +64,11 @@
   <h2>下载单机版</h2>
   <p>无需账号。进度保存在本机，切换设备前可在游戏菜单导出存档。</p>
   <div class="files">
-   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.2.0/FoundryTide-2.2.0-Windows-x64.zip"><strong>Windows x64</strong><small>10 / 11 · Edge 或 Chrome · ZIP</small><b>↓</b></a>
-   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.2.0/FoundryTide-2.2.0-Android.apk"><strong>Android</strong><small>8.0+ · 系统 WebView · APK</small><b>↓</b></a>
-   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.2.0/FoundryTide-2.2.0-Web.zip"><strong>离线网页版</strong><small>解压后打开 index.html · ZIP</small><b>↓</b></a>
+   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.3.0/FoundryTide-2.3.0-Windows-x64.zip"><strong>Windows x64</strong><small>10 / 11 · Edge 或 Chrome · ZIP</small><b>↓</b></a>
+   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.3.0/FoundryTide-2.3.0-Android.apk"><strong>Android</strong><small>8.0+ · 系统 WebView · APK</small><b>↓</b></a>
+   <a href="https://github.com/nilesthump/FoundryTide/releases/download/v2.3.0/FoundryTide-2.3.0-Web.zip"><strong>离线网页版</strong><small>解压后打开 index.html · ZIP</small><b>↓</b></a>
   </div>
-  <div class="more"><a href="https://github.com/nilesthump/FoundryTide/releases/tag/v2.2.0">更新说明与校验值 ↗</a><a href="site/voyages.mp4" download>下载本期实录 ↓</a><a href="site/commerce.mp4">观看 v2.1 商会实录 · 24 秒 ↗</a><a href="site/gameplay.mp4">观看 v2.0 建厂实录 · 39 秒 ↗</a></div>
+  <div class="more"><a href="https://github.com/nilesthump/FoundryTide/releases/tag/v2.3.0">更新说明与校验值 ↗</a><a href="site/dispatch.mp4" download>下载本期实录 ↓</a><a href="site/voyages.mp4">v2.2 远洋船队 · 28 秒 ↗</a><a href="site/commerce.mp4">观看 v2.1 商会实录 · 24 秒 ↗</a><a href="site/gameplay.mp4">观看 v2.0 建厂实录 · 39 秒 ↗</a></div>
  </section>
 </main>
 <footer><span>FOUNDRY TIDE　/　2026</span><a href="https://github.com/nilesthump/FoundryTide/blob/main/docs/roadmap.md">后续计划 ↗</a><a href="https://github.com/nilesthump/FoundryTide/issues">反馈问题 ↗</a></footer>

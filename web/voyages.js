@@ -55,20 +55,20 @@ function purchaseStock(s,need,cost){
   for(const [k,q] of Object.entries(need))s.fleet.spent[k]=(s.fleet.spent[k]||0)+q
   s.coins-=cost
 }
-function quote(s,items,ship,id,n){
+function quote(s,items,ship,id,n,automatic=false){
   const f=s.fleet
   if(!num(ship,0,f.berths.length-1)||!num(id,0,ports.length-1)||!num(n,1,capacity(f.berths[ship])))return no('船只或装载量无效')
   const p=ports[id],l=f.berths[ship],pct=price(s,id)
   const need=cargo(id,n),bill=costs(items,id,n,pct)
-  const status=f.orders.some(o=>o.ship===ship)?no('船只尚未归港'):
+  const status=!automatic&&s.dispatch?.rules[ship]?no('该船已排班'):f.orders.some(o=>o.ship===ship)?no('船只尚未归港'):
     s.stage<p.stage?no('需完成主线第 '+p.stage+' 单'):
     id===5&&!s.tech.includes('navigation')?no('需研究星图导航'):
     checkStock(s,items,need,bill.cost)
   return {...status,ship,id,n,pct,need,...bill,seconds:duration(id,l),key:[ship,id,n,pct,l,slot(s.tick),f.pressure[id],f.last[id]].join('/')}
 }
-function launch(s,items,q){
+function launch(s,items,q,automatic=false){
   if(!q)return no('缺少船票')
-  const book=quote(s,items,q.ship,q.id,q.n)
+  const book=quote(s,items,q.ship,q.id,q.n,automatic)
   if(!book.ok)return no(book.message)
   if(book.key!==q.key)return no('报价已更新，请核对新价格')
   const {ship,id,n}=book,f=s.fleet
@@ -84,7 +84,8 @@ function manifest(s,items,o){
   return {...costs(items,o.id,o.n,pct),pct,need:cargo(o.id,o.n),left:left(s,o),ready:ready(s,o),
     progress:Math.min(1,Math.max(0,(s.tick-o.start+(s.micros-o.sub)/250000)/(o.end-o.start)))}
 }
-function collect(s,items,ship){
+function collect(s,items,ship,automatic=false){
+  if(s.dispatch?.rules[ship]&&!automatic)return no('该船已排班')
   const f=s.fleet,i=f.orders.findIndex(o=>o.ship===ship)
   if(i<0||!ready(s,f.orders[i]))return no('尚无可结算货单')
   const o=f.orders.splice(i,1)[0],bill=manifest(s,items,o)
