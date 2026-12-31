@@ -61,3 +61,7 @@ unset FOUNDRY_KEY_PASS
 ```
 
 脚本会自动执行相应构建检查。可用 `ANDROID_JAR` 和 `ANDROID_TOOLS` 指定平台 Jar 与 Build Tools 目录。CI 使用受保护的密钥文件和环境变量，禁止向仓库、构建日志或发布包写入密钥及密码。产物位于 `dist/`。
+
+## 公开网页
+
+修改 web 目录后运行 `python3 tools/pages.py` 同步项目根入口并更新脚本内容版本号，避免浏览器复用旧版渲染入口。GitHub Pages 使用 main 根目录，入口的 base 链接指向 web 子目录。部署成功后运行 `python3 tools/public-check.py` 逐字节检查。平台端和离线网页包直接使用 web/index.html，可用本地文件协议打开。
