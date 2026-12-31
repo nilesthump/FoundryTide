@@ -57,7 +57,7 @@
         b.drum(.331,.965,.223*side,.034,.051,side===1?red:teal,8);
       }
       b.box(.216,.902,0,.724,.073,.612,orange,.019);
-      b.box(.216,.936,0,.667,.028,.557,ivory,.012);
+      b.box(.216,.942,0,.667,.028,.557,ivory,.012);
       b.drum(.163,.974,0,.069,.096,slate,10);
       b.drum(.163,1.137,0,.029,.324,ivory,8,.017);
       b.box(.163,1.16,0,.032,.033,.339,ivory);
@@ -75,7 +75,7 @@
       b.pipe([-.681,.503,-.155],[-.681,.503,.155],.118,coal,12);
       for (const side of sides) b.pipe([-.681,.503,.143*side],[-.681,.503,.18*side],.145,gold,12);
       for(let j=-2;j<=2;j++) b.pipe([-.681,.503,j*.052-.016],[-.681,.503,j*.052+.016],.123,0xc6a06e,10);
-      b.local(matrix().makeRotationX(PI/2).setPosition(-.318,.498,.265),()=>{
+      for(const side of sides) b.local(matrix().makeRotationX(PI/2).setPosition(-.318,.498,side*.265),()=>{
         b.ring(0,0,0,.112,.031,orange,16);
         for(let i=0;i<4;i++) b.yaw(i*PI/2,()=>b.box(.11,0,0,.067,.061,.039,ivory,.009));
       });
@@ -103,6 +103,7 @@
       b.add(new T.IcosahedronGeometry(1,0),matrix().makeScale(.138,.045,.054),white);
       b.add(new T.IcosahedronGeometry(.044,0),matrix().makeTranslation(.098,.026,0),white);
       b.beam([.123,.023,0],[.185,.014,0],.023,.025,gold);
+      for(const z of sides) b.add(new T.IcosahedronGeometry(.009,0),matrix().makeTranslation(.111,.04,.034*z),coal);
       for(const z of sides) b.beam([-.08,.002,0],[-.187,.031,z*.045],.021,.052,ivory);
     }));
     for (const side of sides) {

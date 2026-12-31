@@ -169,7 +169,7 @@
     b.drum(0,1.308,0,.178,.05,gold,10);
     b.drum(0,1.342,0,.107,.03,rubber,10);
     for (let i=-1;i<=1;i++) b.box(i*.047,1.36,0,.019,.009,.13,steel);
-    b.box(0,1.112,.244,.481,.109,.019,rubber);
+    b.box(0,1.112,.244,.481,.109,.019,gold);
     stripes(b,0,1.112,.257,5,.084,.084);
     for (const x of signs) light.box(x*.297,1.116,.25,.084,.064,.017,0xfff299);
     b.pipe([-.268,1.19,-.116],[-.268,1.277,-.116],.035,rubber);
@@ -437,7 +437,7 @@
     hub: [.216,1.241,.207], power:[0,1.106,.199]
   };
   function create(table,kind) {
-    if (!Object.hasOwn(table,kind)) throw new RangeError('Unknown model: '+kind);
+    if (!Object.prototype.hasOwnProperty.call(table,kind)) throw new RangeError('Unknown model: '+kind);
     if (!cache.has(kind)) {
       const group = new T.Group();
       const b = new Batch(), light = new Batch(), a = new Batch();
