@@ -29,6 +29,15 @@ def test_host(tree):
     java = path.read_text(encoding="utf-8")
     assert java.count(launch) == 1
     java = java.replace(launch, launch + '\n        probe(getIntent().getBooleanExtra("restore", false) ? "restore" : "edit", 0);')
+    for marker, detail in [
+        ("private void requestBack() {", '"Back dispatched, paused=" + paused + " pending=" + backPending'),
+        ("public void onReceiveValue(String handled) {", '"WebView Back result=" + handled'),
+        ("protected void onPause() {", '"Activity paused"'),
+        ("protected void onResume() {", '"Activity resumed"'),
+        ("public void onWindowFocusChanged(boolean hasFocus) {", '"Activity focus=" + hasFocus'),
+    ]:
+        assert java.count(marker) == 1
+        java = java.replace(marker, marker + '\n        android.util.Log.i("FT_SMOKE", ' + detail + ');')
     script = (ROOT/"tests/android-smoke.js").read_text(encoding="utf-8")
     assert java.rstrip().endswith("}")
     probe = """
@@ -106,8 +115,9 @@ def emulator(work):
     except Exception:
         print(log.read_text(errors="replace")[-3200:], flush=True)
         try:
-            adb("logcat", "-d", "-t", "1000", "FT_SMOKE:I", "AndroidRuntime:E",
-                "chromium:W", "WebViewFactory:I", "*:S", timeout=10)
+            adb("logcat", "-d", "FT_SMOKE:I", "AndroidRuntime:E",
+                "chromium:W", "WebViewFactory:I", "ActivityManager:W", "*:S", timeout=10)
+            focus_info()
         except subprocess.SubprocessError:
             pass
         raise
@@ -131,6 +141,9 @@ def wait_boot(device):
             adb("shell", "wm", "dismiss-keyguard")
             adb("shell", "wm", "size", "720x1280")
             adb("shell", "wm", "density", "320")
+            # A clean emulator may place Android's first-run full-screen tip
+            # over the app. Mark only that tip as read in this disposable AVD.
+            adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
             adb("shell", "getprop", "ro.build.version.sdk")
             adb("shell", "dumpsys", "webviewupdate")
             return
@@ -152,12 +165,27 @@ def await_probe(phase):
     raise RuntimeError("Missing marker for " + phase)
 
 
+def focus_info():
+    raw = adb("shell", "dumpsys", "window", output=True, timeout=10)
+    lines = [s.strip() for s in raw.splitlines()
+             if any(tag in s for tag in ("mCurrentFocus=", "mFocusedApp=", "mTopFocusedDisplayId="))]
+    print("Window focus:", lines, flush=True)
+    return any("mCurrentFocus=" in line and PACKAGE in line for line in lines)
+
+
 def check_app(apk):
     adb("install", apk)
     adb("logcat", "-c")
     component = PACKAGE+"/.MainActivity"
     adb("shell", "am", "start", "-W", "-n", component)
     before = await_probe("EDIT")
+    # Use a real system key once the app owns input, never a JS substitute.
+    for _ in range(15):
+        if focus_info():
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("Foreground window did not receive focus")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     assert before == await_probe("BACK"), "Back should dismiss the menu without changing the factory"
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
