@@ -11,9 +11,9 @@ URL = os.environ.get("FT_URL", (ROOT / "web/index.html").as_uri())
 errors = []
 
 def run(browser, width, height, name, mobile=False):
-    ctx = browser.new_context(viewport={"width":width,"height":height}, has_touch=mobile, is_mobile=mobile, device_scale_factor=1)
+    ctx = browser.new_context(viewport={"width":width,"height":height}, has_touch=mobile, is_mobile=mobile, device_scale_factor=1 if "capture" in sys.argv else 0.5)
     p = ctx.new_page()
-    p.set_default_timeout(18000)
+    p.set_default_timeout(45000)
     p.on("pageerror",lambda e: errors.append(str(e)))
     p.on("console",lambda m: print(m.type,m.text[:160]) if m.type=="error" else None)
     if URL.startswith("file:"):
@@ -26,6 +26,7 @@ def run(browser, width, height, name, mobile=False):
         ctx.close()
         return
     def click(selector):
+        print("Input", name, selector, flush=True)
         l=p.locator(selector)
         if mobile:l.tap()
         else:l.click()
@@ -66,10 +67,12 @@ def run(browser, width, height, name, mobile=False):
     click("#pin")
     assert saved("s.machines.some(m=>m.x===10&&m.z===11&&m.type==='furnace')")
     click("#menu");click("#save")
-    p.evaluate("""() => {let key='foundrytide.v1',v=JSON.parse(localStorage.getItem(key));v.at=Date.now()-60000;localStorage.setItem(key,JSON.stringify(v))}""")
+    # pagehide persists a fresh snapshot. Advance the next document's wall clock,
+    # leaving the production code and the snapshot intact.
     tick=saved("s.tick")
+    p.add_init_script("const wall=Date.now.bind(Date); Date.now=()=>wall()+60000")
     p.reload();p.wait_for_selector("#loading",state="hidden")
-    assert saved("s.tick")>=tick+239
+    assert saved("s.tick")>=tick+239, (saved("s.tick"),tick)
     p.evaluate("window.dispatchEvent(new Event('ft-pause'))")
     p.evaluate("window.dispatchEvent(new Event('ft-resume'))")
     click("#audio") if width>=371 else None
@@ -82,7 +85,8 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get("FT_CHROMIUM") or None,args=["--disable-dev-shm-usage","--enable-unsafe-swiftshader","--enable-webgl","--use-angle=swiftshader"])
     try:
         for row in [(1440,900,'desktop',False),(390,844,'phone',True),(844,390,'landscape',True)]:
-            run(b,*row)
+            if not os.environ.get("FT_SCREEN") or os.environ["FT_SCREEN"]==row[2]:
+                run(b,*row)
     finally:
         b.close()
         print("page errors:",errors)

@@ -215,7 +215,7 @@ function pin(){
   const h=currentHint()
   if(!h)return
   if(h.action==='place'){
-    if(tool==='select')dir=h.dir
+    dir=h.dir
     edit(FT.place(state,h.x,h.z,h.type,dir),'place')
     mode('select')
   }else if(tool==='remove'&&h.action==='remove')edit(FT.remove(state,h.x,h.z),'remove')
@@ -233,7 +233,7 @@ function dialog(title,html){
 function close(){$('veil').hidden=true}
 function statsHTML(){
   const p=FT.power(state)
-  return '<h3>'+p.tide+' · '+p.seconds+' 秒后换潮</h3><p>负荷 '+p.used+' kW，当前供电 '+p.capacity+' kW。全厂以额定产能的 '+Math.floor(100*p.ratio)+'% 运行。低潮供电 '+p.min+' kW，满潮 '+p.max+' kW。</p><h3>累计出货</h3>'+
+  return '<h3>'+p.tide+' · '+p.seconds+' 秒后换潮</h3><p>负荷 '+p.used+' kW，当前供电 '+p.capacity+' kW。全厂以额定产能的 '+Math.floor(100*p.ratio)+'% 运行。低潮供电 '+p.min+' kW，满潮 '+p.max+' kW。</p>'+(p.ratio<1?'<p>增建或升级风机，或拆除闲置耗电设备，即可提高产能。</p>':'')+'<h3>累计出货</h3>'+
     Object.entries(FT.items).map(([k,v])=>'<div class="row">'+img(k)+'<span>'+v.name+' · 单价 '+v.value+'</span><b>'+fmt(state.totals[k])+' 件</b></div>').join('')
 }
 function stats(){dialog('港区统计',statsHTML())}
@@ -304,6 +304,7 @@ $('pin').onclick=pin
 $('suggest').onclick=()=>{
   const o=FT.order(state)
   if(o.ready)claim()
+  else if(o.complete)stats()
   else if(o.hint)locate(o.hint)
   else if(state.paused)togglePause()
   else if(FT.power(state).ratio<1)stats()

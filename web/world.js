@@ -31,7 +31,7 @@ function lights(scene,shadow) {
   const sun=new T.DirectionalLight(0xffedd6,2.1)
   sun.position.set(-10,20,8);sun.castShadow=shadow
   if(shadow) {
-    const res=innerWidth<760?1024:2048
+    const res=devicePixelRatio<.8?512:innerWidth<1024?1024:2048
     sun.shadow.mapSize.set(res,res)
     Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:65})
     sun.shadow.bias=-.00028;sun.shadow.normalBias=.012;sun.shadow.radius=2
@@ -203,6 +203,23 @@ class World {
       if(m.type!=='belt')obj.rotation.y=-Q*m.dir
       obj.position.set(m.x,0,m.z);obj.userData.cell={x:m.x,z:m.z}
       this.factory.add(obj)
+      // Couplers meet at one edge. The upstream object owns each bridge.
+      if(m.type!=='hub'&&m.type!=='power'){
+        const exits=m.type==='splitter'?[m.dir,(m.dir+1)%4,(m.dir+3)%4]:[m.dir]
+        for(const d of exits){
+          const linked=ports.outputs.includes(d)
+          const joint=asset(linked?'joint':'cap',b=>{
+            b.box(.491,.122,0,.06,.128,.52,dark)
+            for(const z of [-.255,.255]){
+              b.box(.478,.189,z,.069,.055,.081,steel,.006)
+              b.box(.48,.22,z,.046,.017,.056,linked?0x39edba:0xff531e)
+            }
+            if(!linked)b.box(.489,.204,0,.035,.05,.427,0xf86b27,.006)
+          })
+          joint.rotation.y=-Q*(d-(m.type==='belt'?0:m.dir))
+          obj.add(joint)
+        }
+      }
       if(m.level>1) {
         const plate=asset('upgrade'+m.level,b=>{
           for(let i=0;i<m.level;i++)b.box(-.32+i*.1,.03,.46,.063,.055,.08,0xffb016)
