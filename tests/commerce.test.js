@@ -288,3 +288,20 @@ test('不同进度、轮次、各数量组合的物品和采购方都有定义�
   assert.equal(c.coins,0)
   assert.equal(F.trade(c).last.coins,-q.deposit)
 })
+
+test('g1 旧约保持 130 秒，g2 新船期只影响新签合同，未识别版本拒绝导入',()=>{
+  const {campaign}=require('./sim.demo.js')
+  const s=campaign(1),q=sign(s,2)
+  assert.equal(q.id,'g2-1-0-2-none')
+  assert.equal(q.seconds,54)
+  const old=F.decode(save(s).replace(q.id,'g1-1-0-2-none'),0).state
+  assert.equal(F.trade(old).active.seconds,130)
+  assert.throws(()=>F.decode(save(s).replace(q.id,'g3-1-0-2-none'),0))
+  ok(F.remove(old,12,9))
+  F.advance(old,70)
+  const resume=read(old)
+  assert.equal(F.trade(resume).active.remaining,60)
+  F.advance(resume,60)
+  assert.equal(F.trade(resume).last.status,'expired')
+  assert.ok(F.trade(read(resume)).offers.every(o=>o.id.startsWith('g2-')))
+})

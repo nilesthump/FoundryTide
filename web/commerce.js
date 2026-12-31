@@ -52,30 +52,38 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     }
     return need
   }
-  function terms(stage,round,index,policy,rep){
+  // Customer berthing windows vary by destination. Once booked, the window
+  // never rolls with the current tide or with changes to the player's factory.
+  const schedules=[
+    [66,72,64,60,72,64,69,60,66,70,63,68],
+    [56,68,55,59,72,57,75,54,60,56,68,58]
+  ]
+  function terms(stage,round,index,policy,rep,rule='g2'){
     const need=demand(stage,round,index)
     const region=stage?((round%12)*5+stage%12+index*3)%12:[0,4,5][index]
     const kind=kinds[index],title=regions[region].name+' · '+['常备补给','限时专送','联采清单'][index]
     const value=lotKeys(need).reduce((sum,key)=>sum+items[key].value*need[key],0)
     const deposit=Math.ceil([6,8,10][index]+value*[.25,.8,.45][index])
-    const duration=(stage?[90,60,130]:[45,32,64])[index]
+    const original=(stage?[90,60,130]:[45,32,64])[index]
+    const duration=rule==='g2'&&stage&&index?schedules[index-1][region]:original
     const seconds=policy==='grace'?Math.ceil(duration*1.4):duration
     const bonus=ranks[rankOf(rep)][2],base=[14,30,55][index]+value*[.5,1.3,.85][index]
     const reward=Math.ceil(base*(100+bonus)*(policy==='premium'?135:100)/10000)
-    return {id:['g1',stage,round,index,policy].join('-'),kind,title,region,need,seconds,
+    return {id:[rule,stage,round,index,policy].join('-'),kind,title,region,need,seconds,
       deposit,reward,rep:gains[index],refund:policy==='insurance'?Math.floor(deposit*.8):0,policy}
   }
   // Store the offer key, never an arbitrary amount to be credited on load.
   function resolve(s,id,previous=false,status=''){
     const c=s.commerce
     check(typeof id==='string'&&id.length<=60)
-    const [,stage,round,index,policy]=id.split('-')
+    const [rule,stage,round,index,policy]=id.split('-')
+    check(rule==='g1'||rule==='g2')
     check(numeric(+stage)&&+stage<=s.stage&&+round===c.won+c.lost-Number(previous))
     check([0,1,2].includes(+index)&&hasPolicy(c,policy))
     const rep=c.rep-(status==='won'?gains[+index]:0)
     const p=policies.find(x=>x.id===policy)
     check(rep>=0&&(!p||rep>=p.rep))
-    const result=terms(+stage,+round,+index,policy,rep)
+    const result=terms(+stage,+round,+index,policy,rep,rule)
     check(result.id===id)
     return result
   }

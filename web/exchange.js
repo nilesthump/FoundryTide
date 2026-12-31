@@ -89,7 +89,7 @@ function install(game){
       bind('returnDesk',close)
     }else{
       const cards=t.offers.map((o,i)=>'<section class="offer tone'+i+'"><div class="deskNav"><b>'+o.kind+'</b><small>'+F.regions[o.region].name+'</small></div><strong>'+o.title.split(' · ').pop()+'</strong><div class="freights">'+freight(o)+'</div>'+terms(o)+'<div class="estimate" id="estimate'+i+'">推算现有产能…</div>'+btn('quote'+i,'核对条款 →',i===0?'primary':'')+'</section>').join('')
-      frame('港务商会',header+'<div id="quotes">'+cards+'</div>'+result(t.last)+'<p class="fine">预计产量按打开面板时的工厂推算，计入潮汐供电和在途货物。每批货也计入主线，另付奖金。签约后开始计时。</p>')
+      frame('港务商会',header+'<div id="quotes">'+cards+'</div>'+result(t.last)+'<p class="fine">'+(current().stage?'加急与联采时限随采购港的船期变化。':'')+'预计产量按打开面板时的工厂推算，计入潮汐供电和在途货物。每批货也计入主线，另付奖金。签约后开始计时。</p>')
       t.offers.forEach((o,i)=>bind('quote'+i,()=>confirm(o.id)))
       preview(t.offers)
     }
