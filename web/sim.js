@@ -412,7 +412,7 @@
     Dispatch.run(s,items)
     s.micros=sub
   }
-  function skipCycles(s,seen,i,steps,history) {
+  function* skipCycles(s,seen,i,steps,history) {
     const key=cycleKey(s)
     const old=seen.get(key)
     if(!old) {
@@ -440,11 +440,13 @@
       }
       for(let j=first;j<=period;j+=interval)add(j,history.get(old.i+j))
       if((start%interval)!==0)add(period,s.totals)
+      let events=0
       for(let l=0;l<loops;l++){
         for(const {at,change} of deltas){
           s.tick=start+l*period+at
           for(const [k,n] of change){s.totals[k]+=n;s.coins+=n*items[k].value}
           if(s.tick%interval===0)service(s)
+          if(++events%16===0)yield
         }
       }
       s.recent=s.recent.map(t=>t+skipped)
@@ -456,7 +458,9 @@
     for(const id of Object.keys(items)) s.totals[id]+=(s.totals[id]-old.totals[id])*loops
     return skipped
   }
-  function advance(s,seconds) {
+  // A suspended iterator owns the cycle cache, sales history and contract watch.
+  // Only the restore job may see the state between two checkpoints.
+  function* simulate(s,seconds) {
     if(s.paused||!Number.isFinite(seconds)||seconds<=0) return
     const micros=s.micros+Math.round(Math.min(MAX_IDLE,seconds)*1e6)
     const steps=Math.floor(micros/STEP)
@@ -472,7 +476,7 @@
     const history=automatic&&seen?new Map():null
     for(let i=0;i<steps;i++) {
       if(seen&&!watch&&i%320===0&&cache.active.length&&(!s.hydro.active||s.hydro.active.finish)) {
-        const skipped=skipCycles(s,seen,i,steps,history)
+        const skipped=yield* skipCycles(s,seen,i,steps,history)
         if(skipped) {
           i+=skipped
           seen=null
@@ -499,7 +503,12 @@
         service(s)
       }
       if(watch&&watch(i+1<steps?STEP-1:s.micros))watch=null
+      if((i&7)===7&&i+1<steps)yield
     }
+  }
+  function advance(s,seconds) {
+    const iterator=simulate(s,seconds)
+    while(!iterator.next().done){}
   }
   // Guide routes are suggestions: orders read actual shipments, never blueprints.
   const orders=[
@@ -773,7 +782,12 @@
       if(!isBelt(m)&&m.age&&!m.item) check(inputs.every(id=>m.buffer[id]>=spec.recipe[id]))
     }
   }
-  function decode(json,nowMs=Date.now()) {
+  // Cost is paid at launch. A receipt can be for a ship already at sea
+  // when the player left. Reconcile both ends of the voyage before reporting.
+  function atSea(s){
+    return s.fleet.orders.reduce((sum,o)=>sum+Voyages.manifest(s,items,o).cost,0)
+  }
+  function prepareRestore(json,nowMs=Date.now()) {
     check(typeof json==='string'&&json.length<16*1024*1024)
     let data
     try { data=JSON.parse(json) } catch { check(false) }
@@ -785,14 +799,44 @@
     if(data.version<6)state.hydro=H.init()
     validate(state,data.version)
     const seconds=state.paused?0:Math.max(0,Math.min(MAX_IDLE,(nowMs-data.at)/1000))
-    const before={...state.totals},wallet=state.coins,trips=state.dispatch.trips
-    advance(state,seconds)
-    const totals=count()
-    for(const id of Object.keys(items)) totals[id]=state.totals[id]-before[id]
-    return {state,seconds,coins:state.coins-wallet,totals,sails:state.dispatch.trips-trips}
+    const start=state.tick,steps=Math.floor((state.micros+Math.round(seconds*1e6))/STEP)
+    const before={...state.totals},wallet=state.coins,burned=state.hydro.burned
+    const {trips,cost,gross,last:race}=state.dispatch,afloat=atSea(state)
+    const contract=state.commerce.last,trial=state.hydro.active&&!state.hydro.active.finish
+    const iterator=simulate(state,seconds)
+    let result=null
+    function finish(){
+      const totals=count()
+      let sold=0
+      for(const id of itemKeys){
+        totals[id]=state.totals[id]-before[id]
+        sold+=totals[id]*items[id].value
+      }
+      const coins=state.coins-wallet, receipts=state.dispatch.gross-gross
+      const departures=state.dispatch.cost-cost+atSea(state)-afloat
+      const award=state.dispatch.last!==race?state.dispatch.last.reward:0
+      const ledger={sold,receipts,departures,award,guild:coins-sold-receipts+departures-award,
+        burned:state.hydro.burned-burned,capped:(nowMs-data.at)>MAX_IDLE*1000&&!state.paused,
+        trial:trial?(state.hydro.active?.finish?'ready':state.hydro.active?'running':'expired'):null,
+        race:race!==state.dispatch.last?state.dispatch.last:null,
+        contract:contract!==state.commerce.last?trade(state).last.message:null}
+      return {state,seconds,coins,totals,sails:state.dispatch.trips-trips,ledger}
+    }
+    return {
+      seconds,machines:state.machines.length,wallet,
+      get progress(){return result?1:steps?Math.min(.9999,(state.tick-start)/steps):0},
+      run(shouldYield){
+        if(result)return result
+        while(!iterator.next().done)if(shouldYield?.())return null
+        return result=finish()
+      }
+    }
+  }
+  function decode(json,nowMs=Date.now()){
+    return prepareRestore(json,nowMs).run()
   }
   const FT={water,hydro,startHydro:H.start,claimHydro:H.claim,VERSION,SIDE,MAX_IDLE,D,types,items,deposits,orders,create,get,ports,exitDir,canPlace,place,remove,
-    rotate,upgrade,upgradeCost,refund,demand,cycle,power,working,status,progress,advance,order,claim,encode,decode,
+    rotate,upgrade,upgradeCost,refund,demand,cycle,power,working,status,progress,advance,order,claim,encode,decode,prepareRestore,
     regions,resource,output,tech,research,canResearch,required,unlocked,projects,quote,construct,routes,setChannel,chapters,trade,sign,abandon,policy}
   root.FT=FT
   if(typeof module!=='undefined'&&module.exports) module.exports=FT

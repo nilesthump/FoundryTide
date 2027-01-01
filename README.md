@@ -1,12 +1,23 @@
 # 潮汐铸造 · Foundry Tide
 
-**v2.4.0　海水热电**　单机 3D 工业自动化建造游戏，支持 Windows、Android 和浏览器。
+**v2.5.0　检修班**　单机 3D 工业自动化建造游戏，支持 Windows、Android 和浏览器。
 
-[观看 30 秒实机演示](https://nilesthump.github.io/FoundryTide/?v=2.4.0#gameplay)　·　[接管工业沙盒](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.4.0&mode=sandbox)　·　[进入主线](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.4.0&mode=campaign)　·　[下载 v2.4.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.4.0)
+[观看 30 秒实机演示](https://nilesthump.github.io/FoundryTide/?v=2.5.0#gameplay)　·　[接管工业沙盒](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.5.0&mode=sandbox)　·　[进入主线](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.5.0&mode=campaign)　·　[下载 v2.5.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.5.0)
 
-[![黑潮油田水网，点图播放游戏实录](site/hydro.jpg)](https://nilesthump.github.io/FoundryTide/?v=2.4.0#gameplay)
+[![导航装配台检修，点图播放游戏实录](site/repair.jpg)](https://nilesthump.github.io/FoundryTide/?v=2.5.0#gameplay)
 
 从接通一条传送带开始，在 128 × 128 的连续海域建设跨岛工厂。开采铁矿、铜矿、石英砂和原油，经冶炼、精密加工与跨海运输，把芯片、发动机等材料送入远洋船厂。风机出力随潮位改变，低潮时要给高耗能机组留足电力。
+
+## v2.5 检修班
+
+**[直接进第一关](https://nilesthump.github.io/FoundryTide/web/index.html?v=2.5.0&drill=1)**　航海仪已经装好，出货仓为什么还是空的？点左上角检修单，查看供货路线。修好后点「试车验收」，游戏会在副本中运行 32 秒，实际送达至少 3 件即过关。
+
+- **六场检修演练**　从装配台回流、玻璃断带一路查到三处同时出错的船坞。修好、少改格子、不用提示各得一星。可另建仓库或换条航线。菜单或 T 键选关，原工厂按离线规则生产，演练只在本机记录最佳星级。
+- **从货单查到故障点**　点击船队和船坞的物料，或在自动调度查看缺货外港。按自建路线追踪配方、库存、跨海频道和水电。诊断时钟标出采样时间，改完可刷新。
+- **离线交班单**　离开 12 秒以上可从菜单回看最近一次离线明细。出货、回款和新船采购分开入账。点击物料直达产线。长结算按进度分段执行，结束前保留原存档。
+- **大厂镜头**　软件渲染复用静态受光和深度信息，活动部件仍参与遮挡。详见[逐帧对照和耗时](docs/render25.md)。
+
+[六关规则与参考解法](docs/drills.md) · [供货诊断](docs/supply.md) · [决策、UML、规格与任务](docs/iteration-2.5.md) · [验收记录](docs/acceptance-2.5.md)
 
 ## v2.4 海水热电
 
@@ -43,17 +54,18 @@
 - [委托与经营专精](docs/commerce.md) · [跨岛追踪与蓝图交换](docs/workshop.md) · [2.1 决策、UML、规格和任务](docs/iteration-2.1.md) · [2.1 验收记录](docs/acceptance-2.1.md)
 - 选择设备可沿航线追查上游、下游与积压点。蓝图可命名、预览、旋转和交换文本，仍需按实际地块和预算施工。
 - 菜单内「视听与引导」可以锁定白天或夜晚、开启节能、分别调节环境音和操作音。小屏也可从这里进入值班手册。
-- 当前工厂格式为 6，接受旧版格式 1–5。已有调度规则和赛程保留，水务任务从第一项开始。请保留升级前的导出文本，旧版本无法加载新版快照。两个窗口使用同一存档时，发现旧快照会停止自动覆盖。
-- [v2.3 调度实录 · 30 秒](https://nilesthump.github.io/FoundryTide/site/dispatch.mp4)、[v2.2 船队实录 · 28 秒](https://nilesthump.github.io/FoundryTide/site/voyages.mp4)、[v2.1 商会实录 · 24 秒](https://nilesthump.github.io/FoundryTide/site/commerce.mp4) 和 [v2.0 群岛建厂实录 · 39 秒](https://nilesthump.github.io/FoundryTide/site/gameplay.mp4) 仍可观看。五期演示都用实际浏览器客户端及脚本操作录制，以固定帧时钟采样，混入游戏环境音。
+- 当前工厂格式为 6，接受旧版格式 1–5。保留 v2.4 的水务任务和调度进度。格式 1–5 升级时补齐缺失字段。请保留升级前的导出文本，格式 6 无法在 v2.3 或更早的版本加载。两个窗口使用同一存档时，发现旧快照会停止自动覆盖。
+- [v2.4 水务实录 · 30 秒](https://nilesthump.github.io/FoundryTide/site/hydro.mp4)、[v2.3 调度实录 · 30 秒](https://nilesthump.github.io/FoundryTide/site/dispatch.mp4)、[v2.2 船队实录 · 28 秒](https://nilesthump.github.io/FoundryTide/site/voyages.mp4)、[v2.1 商会实录 · 24 秒](https://nilesthump.github.io/FoundryTide/site/commerce.mp4) 和 [v2.0 群岛建厂实录 · 39 秒](https://nilesthump.github.io/FoundryTide/site/gameplay.mp4) 仍可观看。六期演示都用实际浏览器客户端及脚本操作录制，以固定帧时钟采样，混入游戏环境音。v2.5 最后六秒通过测试时钟模拟离开八小时。
 
-## 两种开局
+## 三种玩法
 
 | 入口 | 适合的玩法 |
 | --- | --- |
 | 主线 | 6 章 36 单，从断带修复逐步扩展到 12 个港区。按真实交付验收，通关后继续接滚动长约。 |
+| 检修演练 | 六座故障现场共用正式生产规则。换关、退出或刷新后丢弃练习布局。 |
 | 工业沙盒 | 从通关存档接管 986 台设施和 45 对航线。所有研究已开放，资金、建造成本、配方、运力和电力规则照常生效。 |
 
-两个模式分槽自动保存。主线沿用 v1 存储位置，旧版已完成 6 单的港区可从第 7 单继续。首次读取后使用新版格式保存，降级前请保留旧版导出文本。蓝图和声音设置由本机的两个存档共用。
+主线和工业沙盒分槽自动保存。主线沿用 v1 存储位置，旧版已完成 6 单的港区可从第 7 单继续。首次读取后使用新版格式保存，降级前请保留旧版导出文本。蓝图和声音设置由本机的两个存档共用。
 
 ## 第一艘远洋船
 
@@ -68,7 +80,7 @@
 | 搭建 | 底栏按基础、材料、精工、物流和水务分类，手机可横滑。海面自动铺平台，采矿机只能放在矿脉上。 |
 | 批量施工 | 从蓝图选择两点连铺或框选图纸。可保存 20 张 32 × 32 以内的图纸，粘贴前可旋转。图纸从一级开始建造，航线重新配对。 |
 | 镜头 | 拖动平移，滚轮或双指缩放，航图可切换港区。 |
-| 快捷键 | W 水务中心，H 首航向导，J 自动调度，B 商会，F 船队，L 切换照明，1–9 选设备，R 旋转设备或图纸，Q 转镜头，空格暂停，Esc 取消或关闭窗口。 |
+| 快捷键 | T 检修演练，W 水务中心，H 首航向导，J 自动调度，B 商会，F 船队，L 切换照明，1–9 选设备，R 旋转设备或图纸，Q 转镜头，空格暂停，Esc 取消或关闭窗口。 |
 | 生产 | 前台支持 1×、2×、4×。每次离线最多按 1× 补算 8 小时，暂停后离线停产。 |
 | 保存 | 每 15 秒、编辑后及转入后台时保存。菜单可手动保存和复制工厂文本。不同设备与平台使用独立存储，请在卸载或清理数据前导出。避免多个窗口同时写同一槽。 |
 

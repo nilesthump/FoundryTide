@@ -373,7 +373,7 @@ function install(game){
     bind('facility',id=>{if(F.unlocked(current(),id)){close();mode(id)}else technology(F.required(id)?.id)})
   }
   on('atlas',atlas);on('tech',()=>technology());on('projects',projects);on('blueprints',panel);on('routes',routes);on('book',catalog)
-  return {pipe:()=>selectMode('pipe'),trace,atlas,technology,project,projects,routes,channels,panel,stop,tap,rotate,preview,go,get batch(){return batch}}
+  return {locate(m){go(m,1.35);inspect(m.x,m.z)},openWater:game.openWater,pipe:()=>selectMode('pipe'),trace,atlas,technology,project,projects,routes,channels,panel,stop,tap,rotate,preview,go,get batch(){return batch}}
 }
 globalThis.Industry={install,regionOf}
 })(FT)

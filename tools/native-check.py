@@ -18,8 +18,8 @@ CODE = int(manifest.attrib[android + "versionCode"])
 def check_versions():
     nums = [int(s) for s in VERSION.split(".")]
     assert len(nums) == 3 and all(0 <= n <= 65535 for n in nums)
-    # CI also compiles the pinned v2.3.0 host to test an in-place update.
-    assert (CODE, VERSION) == (5, "2.3.0") or (CODE >= 6 and nums > [2, 3, 0]), "version must upgrade public 2.3.0"
+    # CI also compiles the pinned v2.4.0 host to test an in-place update.
+    assert (CODE, VERSION) == (6, "2.4.0") or (CODE >= 7 and nums > [2, 4, 0]), "version must upgrade public 2.4.0"
     win = ROOT / "native/windows"
     assert 'version="' + VERSION + '.0"' in (win/"app.manifest").read_text()
     rc = (win/"app.rc").read_text()

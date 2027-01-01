@@ -16,10 +16,13 @@
       check(doc && doc.version === schema, 'wrong save format')
       return doc.state
     }
-    if (['sandbox', 'landscape', 'running', 'portrait', 'hydrorestore'].includes(phase)) {
+    if (['sandbox', 'landscape', 'running', 'portrait', 'hydrorestore', 'restart', 'offline'].includes(phase)) {
       const factory = () => JSON.parse(localStorage.getItem('foundrytide.empire.v2'))
       if (phase === 'sandbox') {
-        el('slot').click()
+        if (el('slot').textContent !== '切换主线') {
+          el('slot').click()
+          return 'WAIT'
+        }
         el('hydro').click()
         check(el('waterStart') && el('waterKw').textContent === '48', 'water console')
         el('waterStart').click()
@@ -45,15 +48,20 @@
         check(factory().state.coins === before.coins + 420 && !factory().state.hydro.active, 'trial reward')
       }
       if (phase === 'portrait' && (innerWidth >= innerHeight || canvas.width >= canvas.height)) return 'WAIT'
+      if (phase === 'restart' || phase === 'offline') {
+        check(factory().state.paused === (phase === 'restart'), 'unexpected production state')
+        el('pause').click()
+      }
       const doc = factory()
       const s = doc.state
       check(doc.version === schema && s.machines.length === 986 && el('slot').textContent === '切换主线', 'sandbox')
-      check(s.paused === ['running', 'portrait', 'hydrorestore'].includes(phase), 'wrong pause state')
+      check(s.paused === ['running', 'portrait', 'hydrorestore', 'offline'].includes(phase), 'wrong pause state')
       const h = FT.hydro(s)
       const net = h.networks.find(n => n.pumps && n.plants && n.towers && !n.starved)
       check(net && net.used === net.demand && net.supply === 6 && net.used === 5 && h.kw === 48, 'water network')
       check(h.salt === s.totals.salt && h.burned === s.hydro.burned && s.tech.includes('hydro'), 'water ledger')
-      check(h.stage === (s.paused ? 1 : 0), 'wrong trial stage')
+      const claimed = !['sandbox', 'landscape'].includes(phase)
+      check(h.stage === (claimed ? 1 : 0) && !!h.active !== claimed, 'wrong trial stage')
       return phase.toUpperCase() + '_OK ' + mode + ' state=' +
         [s.tick, s.totals.navigator, s.coins, s.machines.length, h.salt, h.burned, h.kw,
           net.supply, net.used, h.stage, s.micros].join('/')

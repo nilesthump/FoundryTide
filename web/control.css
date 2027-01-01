@@ -79,3 +79,81 @@
  .captain button{font-size:11px;padding:7px 4px}
 }
 body:has(#veil.controlRoom:not([hidden])) #message{top:auto;bottom:5px;font-size:12px;padding:5px 12px}
+
+/* The supply snapshot shares the planning room's breakpoints. */
+#ctrlDesk #ctrlSupply{color:#88edda;border:1px solid #327578;background:#123d4b;width:100%;margin-top:8px}
+#ctrlSupply+.stopSchedule{margin-top:8px}
+#supDesk{font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;color:#eaf5f9}
+#supDesk button,#supMore summary{background:#173f54;color:#dfedf4;padding:8px 12px;min-height:40px;border:1px solid #365e6d;line-height:1.45;border-radius:9px}
+#supDesk button:hover:enabled,#supMore summary:hover{background:#245567}
+#supDesk button[aria-pressed=true]{background:#135056;border-color:#5ce0cf;color:#9ef6e3}
+#supDesk button.primary{background:var(--hi);color:var(--ink);border-color:var(--hi)}
+#supDesk button.primary:hover{background:#ffe0a5}
+#supDesk small{margin:0;line-height:1.45;font-weight:400;color:#aeced8;font-size:12px}
+#supDesk em,#supDesk strong{font-size:13px;border-radius:6px;font-style:normal;background:#573637;color:#ffb59f;padding:3px 6px;flex:none}
+#supDesk strong,#supDesk em.clear{color:#85f5dc;background:#0c4b4e}
+.supNav,.supPorts,.supActions,.supTitle,.supCounts,.supSource,.supPager,.supBuild,.supDemand,#supMore>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.supNav,.supTitle{justify-content:space-between}
+#supBack,#supRefresh,.supBuild button{color:#96e9de}
+.supNav span,.supTitle span,.supBuild,.supPager{font-size:13px;color:#b3d4dc}
+.supContext{font-size:15px;font-weight:600;color:#ffda95;margin:12px 0 8px}
+.supPorts{margin-bottom:8px}
+#supDesk .supPorts button{font-size:13px;padding:6px 9px}
+#supDesk .supDemand button{flex:1 1 170px;gap:8px;text-align:left;justify-content:flex-start;min-height:60px;white-space:normal}
+.supDemand span,.supSource span{flex:1}
+.supPanel{border:1px solid #366070;background:#0a293b;padding:14px 16px;margin:12px 0;border-radius:13px}
+.supTitle b{font-size:19px}
+.supCounts{padding:9px 0 12px;gap:7px 18px;border-bottom:1px solid #315061;color:#afd1df;font-size:13px}
+.supCounts span:nth-child(3){color:var(--teal)}
+.supSource{padding:12px 0 8px;gap:10px;flex-wrap:nowrap}
+#supDesk .supSource img{width:46px;height:46px}
+#supDesk .supSource b{font-size:16px}
+.supWhy,.supEmpty{font-size:14px;color:#ffe3ae;margin-bottom:10px}
+.supEmpty{padding-top:10px}
+.supActions button{flex:1 1 100px}
+.supSites{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:12px}
+#supDesk .supSites button{display:block;text-align:center;font-size:13px;padding:6px 4px}
+.supPager{justify-content:center;margin-top:8px}
+#supDesk #supWater{margin-top:8px;color:#ffcd8d;width:100%;white-space:normal}
+#supMore{margin:10px 0}
+#supMore summary{cursor:pointer;background:#0b293b;color:#b6d9e4}
+#supMore>div{margin:8px 0}
+#supMore button{flex-grow:1;font-size:13px}
+@media(max-width:740px){
+ #supDesk button,#supMore summary{font-size:13px;padding:6px 8px}
+ .supPanel{padding:11px}
+ .supDemand,.supPorts,.supActions{gap:5px}
+ #supDesk .supDemand button{min-height:46px;flex-basis:100%;text-align:left}
+ #supDesk .supDemand small{display:inline-block;margin-left:8px}
+ .supTitle span,.supCounts{font-size:12px}
+ .supCounts{gap:5px 12px}
+ .supSites{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #supDesk .supSource img{width:36px;height:36px}
+ #supDesk .supSource b{font-size:14px}
+ .supSource{gap:6px}
+ .supWhy,.supEmpty{font-size:13px}
+}
+@media(max-width:375px){
+ .supNav span{order:1;font-size:12px}
+ #supDesk .supDemand button{gap:4px}
+ #supDesk .supDemand img{width:24px;height:24px}
+ #supDesk .supDemand small{font-size:11px;margin-left:4px}
+}
+@media(max-width:550px){
+ .supFour{display:grid;grid-template-columns:1fr 1fr}
+}
+@media(max-height:480px) and (min-width:741px){
+ #veil.controlRoom:has(#supDesk) article{padding:6px 12px 10px;max-height:98vh}
+ #supDesk{display:grid;align-items:start;grid-template-columns:1fr 1.66fr;gap:6px 12px}
+ #supDesk>*{grid-column:1/-1}
+ #supDesk .supDemand{grid-column:1;gap:4px}
+ #supDesk .supPanel{grid-column:2;margin:0;padding:8px 12px}
+ #supDesk .supContext+.supPanel{grid-column:1/-1}
+ #supDesk .supContext{margin:0}
+ #supDesk .supDemand button{min-height:40px;padding:4px 8px}
+ #supDesk .supDemand small{margin-left:7px;display:inline}
+ #supDesk .supActions{gap:4px}
+ #supDesk .supActions button{font-size:13px;padding:4px;flex-basis:auto}
+ .supSource,.supCounts{padding:5px 0}
+ .supWhy{margin-bottom:7px}
+}

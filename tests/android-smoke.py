@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "io.github.nilesthump.foundrytide"
 IMAGE = "system-images;android-34;google_apis;x86_64"
 PORT = 5580
-# Pin the exact v2.3.0 revision. No scripts, hooks or build tools are run from it.
-PREVIOUS = "3150b46920f77c302e431ea3fc279d4b7a939c83"
+# Pin the exact v2.4.0 revision. No scripts, hooks or build tools are run from it.
+PREVIOUS = "b5ef5fe3a279d00e89d4ee4ce9bd4a214b285745"
 COMPONENT = PACKAGE + "/.MainActivity"
 
 
@@ -33,7 +33,8 @@ def test_host(tree, schema):
     java = path.read_text(encoding="utf-8")
     assert java.count(launch) == 1
     java = java.replace(launch, launch + """
-        probe(getIntent().getBooleanExtra("hydrorestore", false) ? "hydrorestore" :
+        probe(getIntent().getBooleanExtra("offline", false) ? "offline" :
+              getIntent().getBooleanExtra("hydrorestore", false) ? "hydrorestore" :
               getIntent().getBooleanExtra("upgraded", false) ? "upgraded" :
               getIntent().getBooleanExtra("settled", false) ? "settled" :
               getIntent().getBooleanExtra("restore", false) ? "restore" : "edit", 0);""")
@@ -71,6 +72,7 @@ def test_host(tree, schema):
                         if (value.contains("SANDBOX_OK")) probe("landscape", 0);
                         if (value.contains("LANDSCAPE_OK")) probe("running", 0);
                         if (value.contains("RUNNING_OK")) probe("portrait", 0);
+                        if (value.contains("HYDRORESTORE_OK")) probe("restart", 0);
                     }
                 });
             }
@@ -101,7 +103,7 @@ def build_host(tree, env, *, previous=False):
     tools.mkdir()
     for name in ("native-build.sh", "native-check.py"):
         shutil.copyfile(ROOT / "tools" / name, tools / name)
-    test_host(tree, 5 if previous else 6)
+    test_host(tree, 6)  # v2.4.0 and v2.5.0 both use save schema 6
     build_env = dict(env, FOUNDRY_DIST=str(tree/"packages"), FOUNDRY_WEB=str(web))
     run(["bash", tools/"native-build.sh", "android"], env=build_env, timeout=150)
     apk, = (tree/"packages").glob("*.apk")
@@ -121,8 +123,8 @@ def build(work):
              "-noprompt"], env=env)
         previous = build_host(work/"previous", env, previous=True)
         current = build_host(work/"current", env)
-        assert previous.name == "FoundryTide-2.3.0-Android.apk"
-        assert current.name == "FoundryTide-2.4.0-Android.apk"
+        assert previous.name == "FoundryTide-2.4.0-Android.apk"
+        assert current.name == "FoundryTide-2.5.0-Android.apk"
         return previous, current
     finally:
         key.unlink(missing_ok=True)
@@ -237,7 +239,7 @@ def stop_app():
 def check_version(apk):
     version = apk.name.split("-")[1]
     info = adb("shell", "dumpsys", "package", PACKAGE, output=True)
-    code = {"2.3.0": 5, "2.4.0": 6}[version]
+    code = {"2.4.0": 6, "2.5.0": 7}[version]
     assert "versionName=" + version in info and f"versionCode={code} " in info, "Unexpected package after install"
     print("Installed version", version, "code", code, flush=True)
 
@@ -281,7 +283,7 @@ def check_upgrade(previous, current):
     stop_app()
     adb("shell", "am", "start", "-W", "-n", COMPONENT, "--ez", "settled", "true")
     assert after == await_probe("SETTLED"), "First voyage receipt changed on restart"
-    print("PASS Android in-place upgrade: v2.3.0, adb install -r, migrated job, voyage, receipt, cold restart", flush=True)
+    print("PASS Android in-place upgrade: v2.4.0, adb install -r, migrated job, voyage, receipt, cold restart", flush=True)
 
 
 def memory_sample(label):
@@ -312,6 +314,23 @@ def check_sandbox():
           f"salt +{end[4]-start[4]}, burned +{end[5]-start[5]}, {end[6]} kW", flush=True)
 
 
+def check_offline():
+    # The first probe follows HYDRORESTORE in the live app. Measure a minimum
+    # interval entirely outside the process, without adjusting Android's clock.
+    before = [int(v) for v in await_probe("RESTART").split("/")]
+    stop_app()
+    seconds = 16
+    time.sleep(seconds)
+    adb("shell", "am", "start", "-W", "-n", COMPONENT, "--ez", "offline", "true")
+    after = [int(v) for v in await_probe("OFFLINE").split("/")]
+    delta_us = (after[0] - before[0]) * 250000 + after[10] - before[10]
+    assert delta_us >= seconds * 1000000, "Offline simulation stopped or lost time"
+    assert after[4] > before[4] and after[5] > before[5], "No offline salt or fuel consumption"
+    assert after[6:10] == before[6:10], "Power, water or trial progress changed offline"
+    print(f"PASS Android offline: process stopped for {seconds}s, simulated {delta_us/1e6:.2f}s, "
+          f"salt +{after[4]-before[4]}, burned +{after[5]-before[5]}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-only", action="store_true", help="Test compilation without KVM")
@@ -328,6 +347,7 @@ def main():
             wait_boot(device)
             check_upgrade(previous, current)
             check_sandbox()
+            check_offline()
 
 
 if __name__ == "__main__":

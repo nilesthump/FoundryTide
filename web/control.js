@@ -55,13 +55,19 @@ function install(game,back){
     const q=D.choose(s,F.items,j)
     return q.ok?'候航 · '+port(q.q.id):'待命 · '+q.message
   }
+  function inspectSupply(){
+    const requests=draft.ports.map(id=>({name:port(id),note:V.names[i]+' · 每航次 '+draft.batch+' 批',
+      need:V.quote(state(),F.items,i,id,draft.batch,true).need}))
+    if(requests.length)root.Supply.open(game,{requests,back:()=>show(0),backLabel:'排班'})
+  }
   function planner(s){
     const locked=!V.seals(s.fleet),active=s.dispatch.rules[i]
     const boats=s.fleet.berths.map((l,j)=>'<button data-berth="'+j+'" aria-pressed="'+(i===j)+'">'+shipIcon+'<span>'+V.names[j]+' · '+l+' 级<small id="berthState'+j+'"></small></span></button>').join('')
     const header='<div class="ctrlBoats">'+boats+'</div>'
     if(!editable&&!active){
-      $('ctrlMain').innerHTML=header+'<div class="ctrlPanel"><h3>'+(locked?'首次回款后开放排班':'请先结算手动货单')+'</h3><p>'+(locked?'任选一处外港完成首次回款，即可授权船只按设置自动发船。新厂可用 8 份铁矿试航灯塔湾。':'这笔货单由你手动签发。返港后到船队领取回款，再来设置自动调度。')+'</p>'+btn('manualVoyage','前往航图 →','class="primary"')+'</div>'
+      $('ctrlMain').innerHTML=header+'<div class="ctrlPanel"><h3>'+(locked?'首次回款后开放排班':'请先结算手动货单')+'</h3><p>'+(locked?'任选一处外港完成首次回款，即可授权船只按设置自动发船。新厂可用 8 份铁矿试航灯塔湾。':'这笔货单由你手动签发。返港后到船队领取回款，再来设置自动调度。')+'</p>'+btn('manualVoyage','前往航图 →','class="primary"')+btn('ctrlSupply','供货诊断 →')+'</div>'
       bind('manualVoyage',()=>back(i))
+      bind('ctrlSupply',inspectSupply)
       multi('berth',j=>{pick(j);show(0,true)})
       return
     }
@@ -73,7 +79,7 @@ function install(game,back){
     const recap=active?'<p>调度已生效，返港后自动回款。停排保留在途货物，改由你手动结算。</p>'+btn('ctrlStop','停止排班','class="stopSchedule"'):
       '<div id="trialPreview" aria-live="polite">试算未来 3 分钟，包含所有船只与实际产线，不改变存档。</div><div class="simActions">'+btn('ctrlPreview','试算 3 分钟')+btn('ctrlApply','启用排班','class="primary"')+'</div>'
     $('ctrlMain').innerHTML=header+'<div class="ctrlColumns"><section class="ctrlPanel"><h3>候选外港 <span>多选 · 预计净利</span></h3><div class="ctrlPorts">'+ports+'</div><h3>选港顺序</h3><div class="segments">'+mode+'</div><small id="modeTip">'+tips[draft.strategy]+'</small></section>'+
-      '<section class="ctrlPanel"><h3>每航次装载量</h3><div class="segments">'+amount+'</div><div class="ctrlAmounts">'+input('最低净利 · 金','ctrlMin','min',99999)+input('付款后留存 · 金','ctrlReserve','reserve',99999999)+'</div><div id="ctrlPlan"></div>'+recap+'</section></div>'+
+      '<section class="ctrlPanel"><h3>每航次装载量</h3><div class="segments">'+amount+'</div><div class="ctrlAmounts">'+input('最低净利 · 金','ctrlMin','min',99999)+input('付款后留存 · 金','ctrlReserve','reserve',99999999)+'</div><div id="ctrlPlan"></div>'+btn('ctrlSupply','供货诊断 →')+recap+'</section></div>'+
       '<small class="finePrint">每 5 模拟秒先回款再按泊位顺序购货。按当前报价锁价，不发亏损单。离线继续，暂停停航。不会自动购船或升级。</small>'
     multi('berth',j=>{pick(j);show(0,true)})
     const clear=()=>{set('trialPreview','方案已调整，可重新试算。');refresh()}
@@ -86,6 +92,7 @@ function install(game,back){
     multi('mode23',j=>{draft.strategy=Object.keys(modes)[j];updateGroup('mode23',j);set('modeTip',tips[draft.strategy]);clear()})
     multi('batch',j=>{draft.batch=j;updateGroup('batch',j);clear()})
     for(const [id,k] of [['ctrlMin','min'],['ctrlReserve','reserve']])$(id).oninput=()=>{draft[k]=$(id).valueAsNumber;clear()}
+    bind('ctrlSupply',inspectSupply)
     bind('ctrlPreview',()=>{
       const copy=F.decode(F.encode(state(),0),0).state
       const res=D.configure(copy,i,draft)
@@ -148,13 +155,15 @@ function install(game,back){
     s.fleet.berths.forEach((_,j)=>set('berthState'+j,hint(s,j)))
     if(!$('ctrlPlan'))return
     const invalid=!draft.ports.length||!$('ctrlMin').checkValidity()||!$('ctrlReserve').checkValidity()||!Number.isSafeInteger(draft.reserve)||!Number.isSafeInteger(draft.min)
+    $('ctrlSupply').disabled=!draft.ports.length
     if(editable)$('ctrlPreview').disabled=$('ctrlApply').disabled=invalid
     const order=s.fleet.orders.find(o=>o.ship===i)
     const q=D.choose(s,F.items,i,draft)
     for(let j=0;j<6;j++){
       const offer=V.quote(s,F.items,i,j,draft.batch,true)
       const allowed=D.available(s,j)
-      set('forecast'+j,allowed?(!offer.ok&&!order?'缺货或资金':delta(offer.net)):s.stage<V.ports[j].stage?'第 '+V.ports[j].stage+' 单':'星图导航')
+      const low=Object.entries(offer.need).filter(([k,v])=>V.stock(s,k)<v)
+      set('forecast'+j,allowed?(low.length?'缺'+F.items[low[0][0]].name+(low.length>1?'等':''):s.coins<offer.cost?'资金不足':delta(offer.net)):s.stage<V.ports[j].stage?'第 '+V.ports[j].stage+' 单':'星图导航')
     }
     set('ctrlPlan',invalid?'请选择外港并输入有效的整数。':order?'在航 · '+port(order.id)+'　锁定净利 '+delta(V.manifest(s,F.items,order).net):q.ok?'当前首选 · '+port(q.q.id)+'　支付 '+cash(q.q.cost)+'　净利 '+delta(q.q.net):'待命 · '+q.message)
   }

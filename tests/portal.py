@@ -29,7 +29,11 @@ with sync_playwright() as pw:
         p.locator('.actions a').nth(0 if width>600 else 1).click()
         p.wait_for_selector('#loading',state='hidden')
         assert p.locator('#slot').inner_text()==('切换主线' if width>600 else '工业沙盒')
+        p.goto(url)
+        p.locator('.save a' if width>600 else '.cards a[href*="drill=6"]').click()
+        p.wait_for_selector('#loading',state='hidden')
+        assert p.locator('#badge').inner_text()==('演练 01' if width>600 else '演练 06')
         assert not errors,errors
-        print('PASS',width,'video playback and 5 seeks, responsive portal, game link',flush=True)
+        print('PASS',width,'video playback and 5 seeks, responsive portal, game and drill links',flush=True)
         p.close()
     b.close()

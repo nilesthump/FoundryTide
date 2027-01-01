@@ -21,7 +21,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const img=key=>'<img src="icons/'+key+'.png" alt="">'
 const fmt=n=>n.toLocaleString('zh-CN')
 const mainKey='foundrytide.v1',pref=mainKey+'.muted',activeKey='foundrytide.active'
-let id,vault,ops,exchange,fleet,mentor,waterDesk,sandbox=false,group=0
+let id,vault,training,ops,exchange,fleet,mentor,waterDesk,sandbox=false,group=0
 const prefs={light:'auto',eco:false,guide:true,ambience:24,sfx:75}
 const settings='foundrytide.display.2'
 try{
@@ -97,7 +97,7 @@ $('light').onclick=changeLight
 try{silent=localStorage.getItem(pref)==='1'}catch{}
 function audioState() {
   $('audio').innerHTML=icon(silent?'mute':'sound')
-  if(!silent&&primed&&!state.paused&&hiddenAt===null)ambience.play().catch(()=>{})
+  if(!silent&&primed&&state&&!state.paused&&hiddenAt===null&&!recovery.busy)ambience.play().catch(()=>{})
   else ambience.pause()
 }
 function cue(type) {
@@ -119,6 +119,8 @@ function toast(msg,delay=2300){
   toastTimer=setTimeout(()=>$('message').hidden=true,delay)
 }
 function save(force=false){
+  if(recovery.busy||!state)return false
+  if(training?.current)return true
   let ok=false
   try{ok=vault.save(FT.encode(state),force===true)}catch{}
   $('saveAlert').hidden=ok
@@ -134,7 +136,7 @@ function recover(){
     '<button id="reload" class="action">放弃本窗口更改，重新读取</button>'+
     (corrupt?'<button id="discard" class="action danger">用当前工厂替换损坏存档</button>':''))
   $('keepText').onclick=transfer
-  $('reload').onclick=()=>{selectSlot(sandbox);load();replace(state)}
+  $('reload').onclick=()=>{selectSlot(sandbox);load()}
   if($('original'))$('original').onclick=()=>{
     dialog('原始存档','<p>分别保留这两份文本，便于后续恢复。</p><textarea id="broken" readonly></textarea><textarea id="brokenBackup" readonly></textarea>')
     $('broken').value=localStorage.getItem(id)||'';$('brokenBackup').value=localStorage.getItem(id+'.backup')||''
@@ -145,46 +147,54 @@ function recover(){
   }
 }
 $('saveAlert').onclick=recover
-function offline(r) {
-  if(r.seconds<12)return
-  const n=Math.floor(r.seconds)
-  const elapsed=n>=3600?Math.floor(n/3600)+' 小时 '+Math.floor(n%3600/60)+' 分钟':n>=60?Math.floor(n/60)+' 分钟':n+' 秒'
-  const units=Object.values(r.totals).reduce((a,b)=>a+b,0)
-  toast('离线 '+elapsed+' · 出货 '+fmt(units)+' 件 · 资金 '+(r.coins>=0?'+':'')+fmt(r.coins)+(r.sails?' · 自动回款 '+r.sails+' 航次':''),5800)
-}
-function load(){
-  const result=vault.load(raw=>FT.decode(raw))
-  state=result?result.data.state:fresh()
-  if(result?.recovered)toast('主存档异常，已恢复上一份备份',4700)
-  else if(result){
-    const last=state.commerce.last
-    // A settlement inside the offline window belongs in the return notice.
-    const start=state.tick+(state.micros||0)/250000-result.data.seconds*4
-    if(last&&last.tick>start)toast(FT.trade(state).last.message,5400)
-    else offline(result.data)
+const recovery=Recovery.install({
+  get state(){return state},get ops(){return ops},dialog,toast,quiet:()=>ambience.pause(),
+  slot:()=>sandbox?'工业沙盒':'主线'
+})
+const checkpoint=raw=>({raw,job:FT.prepareRestore(raw)})
+function load(notice){
+  function launchTraining(){
+    if(!notice&&Number.isInteger(enterDrill)&&enterDrill>=1&&enterDrill<=Drills.levels.length){const j=enterDrill-1;enterDrill=0;training.start(j)}
   }
-  save()
+  const result=vault.load(checkpoint)
+  if(!result){
+    replace(fresh())
+    if(notice)toast(notice)
+    launchTraining()
+    return
+  }
+  recovery.restore(result.data,r=>{
+    replace(r.state)
+    if(result.recovered)toast('主存档异常，已恢复上一份备份',4700)
+    else if(r.seconds>=12||r.ledger.contract)recovery.announce(r)
+    else if(notice)toast(notice)
+    launchTraining()
+  })
 }
 function suspend(){
-  if(hiddenAt!==null)return
-  hiddenAt=Date.now();hiddenSave=FT.encode(state,hiddenAt)
+  if(recovery.suspend()||hiddenAt!==null||!state)return
+  hiddenAt=Date.now();hiddenSave=training.current?null:FT.encode(state,hiddenAt)
   save();audioState()
 }
 function resume(){
-  if(hiddenAt===null||document.hidden)return
-  if(vault.changed()&&!vault.issue){
-    hiddenAt=null;hiddenSave=null;selectSlot(sandbox);load();replace(state)
-    toast('已同步其他窗口保存的工厂');return
+  if(document.hidden||recovery.resume()||hiddenAt===null)return
+  if(training.current){
+    hiddenAt=hiddenSave=null;last=performance.now();audioState();return
   }
-  const r=FT.decode(hiddenSave)
-  const settled=state.commerce.last?.id!==r.state.commerce.last?.id
-  state=r.state;hiddenAt=null;hiddenSave=null
-  last=performance.now();save();world.rebuild(state);offline(r);audioState();update()
-  if(settled)toast(FT.trade(state).last.message,5400)
+  const raw=hiddenSave
+  hiddenAt=null;hiddenSave=null
+  if(vault.changed()&&!vault.issue){
+    selectSlot(sandbox);load('已同步其他窗口保存的工厂');return
+  }
+  recovery.restore(checkpoint(raw),r=>{
+    state=r.state
+    save();world.rebuild(state);audioState();update();last=performance.now()
+    recovery.announce(r)
+  })
 }
 function text(el,t){if($(el).textContent!==String(t))$(el).textContent=t}
 function title(o){return o.title}
-function currentHint(){return FT.order(state).hint}
+function currentHint(){return training.current?null:FT.order(state).hint}
 function arrow(d){return ['↘','↙','↖','↗'][(d+world.rot+4)%4]}
 const lessons=[
  ['接通产线','点金色加号，补上断带','矿机采出铁矿，熔炉把两份铁矿加工为一块铁锭。传送带上的箭头应指向出货仓，进入仓库后才算交付。'],
@@ -208,19 +218,31 @@ function update(){
   const o=FT.order(state),h=o.hint,p=FT.power(state)
   text('coins',fmt(state.coins));text('supply',p.used+' / '+p.capacity);text('tide',p.tide);text('countdown',p.seconds+'s')
   $('energy').classList.toggle('low',p.ratio<1)
-  text('badge',o.endless?'∞':String(o.number).padStart(2,'0')+' / '+o.total)
-  text('area',(sandbox?'沙盒':'主线')+' · '+world.district().name)
-  text('slot',sandbox?'切换主线':'工业沙盒')
-  text('orderTitle',title(o));text('goal',(o.number===6?'每分钟最高':'交付')+FT.items[o.item].name)
-  text('number',minNum(o.done,o.need)+' / '+o.need)
-  $('fill').style.width=(Math.min(100,100*o.done/o.need))+'%'
-  if($('goods').dataset.kind!==o.item){$('goods').src='icons/'+itemKey(o.item)+'.png';$('goods').dataset.kind=o.item}
-  const btn=$('suggest')
-  btn.classList.toggle('ready',o.ready)
-  const caption=o.ready?'领取奖励  +'+o.reward:o.project&&!state.paused?'查看工程 · '+FT.regions[o.region].name:h?labels[h.action]+FT.types[h.type].name+' · 定位':state.paused?'已暂停 · 继续生产':p.ratio<1?'供电不足 · 查看详情':'生产中 · 查看订单'
-  if(caption!==btn.dataset.label){
-    btn.innerHTML=icon(o.ready?'check':h?'pin':p.ratio<1?'bolt':'chevron')+caption
-    btn.dataset.label=caption
+  if(!training.current)text('badge',o.endless?'∞':String(o.number).padStart(2,'0')+' / '+o.total)
+  const drill=training.current
+  $('task').classList.toggle('training',!!drill)
+  const goods=drill?drill.item:o.item,btn=$('suggest')
+  if($('goods').dataset.kind!==goods){$('goods').src='icons/'+itemKey(goods)+'.png';$('goods').dataset.kind=goods}
+  if(drill){
+    text('area','检修演练 · '+world.district().name);text('slot','检修单')
+    text('badge','演练 0'+training.number);text('orderTitle',drill.name)
+    text('goal',FT.items[goods].name);text('number',drill.need+' 件 / '+drill.seconds+'s')
+    if(btn.dataset.label!=='drill'){
+      btn.classList.remove('ready');btn.dataset.label='drill'
+      btn.innerHTML=icon('check')+'试车验收'
+    }
+  }else{
+    text('area',(sandbox?'沙盒':'主线')+' · '+world.district().name)
+    text('slot',sandbox?'切换主线':'工业沙盒')
+    text('orderTitle',title(o));text('goal',(o.number===6?'每分钟最高':'交付')+FT.items[o.item].name)
+    text('number',minNum(o.done,o.need)+' / '+o.need)
+    $('fill').style.width=(Math.min(100,100*o.done/o.need))+'%'
+    btn.classList.toggle('ready',o.ready)
+    const caption=o.ready?'领取奖励  +'+o.reward:o.project&&!state.paused?'查看工程 · '+FT.regions[o.region].name:h?labels[h.action]+FT.types[h.type].name+' · 定位':state.paused?'已暂停 · 继续生产':p.ratio<1?'供电不足 · 查看详情':'生产中 · 查看订单'
+    if(caption!==btn.dataset.label){
+      btn.innerHTML=icon(o.ready?'check':h?'pin':p.ratio<1?'bolt':'chevron')+caption
+      btn.dataset.label=caption
+    }
   }
   if(sel)inspect()
   exchange?.refresh()
@@ -366,6 +388,7 @@ function claim(){
   toast(res.message)
 }
 function dialog(title,html){
+  if(training?.current)$('message').hidden=true
   $('veil').classList.remove('wide','trading','admiralty','controlRoom','waterRoom');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
   $('content').parentElement.scrollTop=0
 }
@@ -410,6 +433,7 @@ function stats(){
   })
 }
 function orderPage(){
+  if(training.current)return training.desk()
   const o=FT.order(state)
   dialog((o.endless?'远洋长约':'订单 '+o.number+' / '+o.total)+' · '+o.title,'<h3>'+o.chapter+' · '+FT.regions[o.region].name+'</h3><p>'+o.desc+'</p><div class="row">'+img(itemKey(o.item))+'<span>'+FT.items[o.item].name+' '+o.done+' / '+o.need+'</span><b>奖励 +'+o.reward+'</b></div>'+
     (o.number===6?'<p>最近 60 秒交付 '+o.current+' 枚，最高 '+o.done+' 枚。</p>':'')+
@@ -440,8 +464,12 @@ function preferences(){
   $('guidePage').onclick=guide;$('prefsBack').onclick=close
 }
 function menu(){
+  if(training.current)return training.desk()
   dialog('港区管理 · '+(sandbox?'工业沙盒':'主线'),' <p>进度自动保存在本机。换设备前可复制存档文本。离线按 1× 生产，最多结算 8 小时。</p>'+
-    '<button id="save" class="action primary">立即保存</button><button class="action" id="mentorMenu">首航向导</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.4.0　单机版</small>')
+    (recovery.hasReport?'<button class="action" id="lastShift">查看离线交班单</button>':'')+
+    '<button id="save" class="action primary">立即保存</button><button class="action" id="training">检修演练 · 6 关</button><button class="action" id="mentorMenu">首航向导</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.5.0　单机版</small>')
+  if($('lastShift'))$('lastShift').onclick=recovery.show
+  $('training').onclick=training.list
   $('mentorMenu').onclick=mentor.open
   $('save').onclick=()=>{close();if(save())toast('已保存到本机');else recover()}
   $('toggle').onclick=()=>{$('audio').click();menu()}
@@ -454,8 +482,8 @@ function menu(){
   }
 }
 function replace(next){
-  state=next;speed=1;last=performance.now()
-  close();save();group=0;renderBuild();mode('select');playState();home();world.rebuild(state);update()
+  recovery.clear();state=next;speed=1;dir=0
+  close();save();group=0;renderBuild();mode('select');playState();home();world.rebuild(state);update();last=performance.now()
 }
 function transfer(){
   dialog('存档迁移','<p>复制下方全文即可备份。恢复时用备份覆盖文本框内容，校验通过后再确认导入。</p><textarea id="data" spellcheck="false" aria-label="存档文本"></textarea><div id="err"></div><button class="action" id="copy">全选并复制</button><button class="action primary" id="validate">校验存档</button>')
@@ -467,19 +495,25 @@ function transfer(){
   }
   $('validate').onclick=()=>{
     try{
-      const source=$('data').value.trim(),r=FT.decode(source)
-      dialog('确认覆盖存档','<p>将恢复含 '+r.state.machines.length+' 台设备、资金 '+fmt(r.state.coins)+' 的港区并覆盖本机进度。</p><button id="accept" class="action primary">确认导入</button><button id="back" class="action">取消</button>')
-      $('accept').onclick=()=>{replace(FT.decode(source).state);if(!vault.issue)toast('存档已导入');else recover()};$('back').onclick=menu
+      const source=$('data').value.trim(),r=FT.prepareRestore(source)
+      dialog('确认覆盖存档','<p>将恢复含 '+r.machines+' 台设备、存档资金 '+fmt(r.wallet)+' 的港区并覆盖本机进度。确认后结算离线生产。</p><button id="accept" class="action primary">确认导入</button><button id="back" class="action">取消</button>')
+      $('accept').onclick=()=>recovery.restore(checkpoint(source),result=>{
+        replace(result.state)
+        if(vault.issue)recover()
+        else if(result.seconds>=12)recovery.announce(result)
+        else toast('存档已导入')
+      })
+      $('back').onclick=menu
     }catch{text('err','校验失败。请检查存档版本及内容是否完整。当前进度未改变。')}
   }
 }
 
 const launch=new URL(location.href)
 let choice=launch.searchParams.get('mode')
+let enterDrill=Number(launch.searchParams.get('drill'))
 if(!choice){try{choice=localStorage.getItem(activeKey)}catch{}}
 selectSlot(choice==='sandbox')
-try{launch.searchParams.delete('mode');history.replaceState(null,'',launch.href)}catch{}
-load()
+try{launch.searchParams.delete('mode');launch.searchParams.delete('drill');history.replaceState(null,'',launch.href)}catch{}
 ops=Industry.install({world,dialog,close,notify:toast,mode,save,edit,inspect:choose,openWater:m=>waterDesk.open(m),
   get state(){return state},get dir(){return dir},
   refresh(){renderBuild();update()},
@@ -493,11 +527,16 @@ waterDesk=HydroUI.install({ops,dialog,close,toast,save,cue,edit,mode,togglePause
 fleet=Fleet.install({dialog,close,save,update,toast,cue,ops,get state(){return state}})
 mentor=Mentor.install({dialog,close,locate,claim,togglePause,mode,ops,toast,fleet,orderPage,get state(){return state},commit(next){state=next;world.rebuild(state);save();cue('place');update()}})
 exchange=Exchange.install({dialog,close,save,update,toast,cue,get state(){return state}})
-renderBuild()
+training=DrillUI.install({
+  get state(){return state},get ops(){return ops},dialog,close,toast,cue,replace,
+  protect(){if(save())return true;recover();return false},
+  focus(l){mode('select');world.focus(l,l.zoom||1.42);update()},
+  leave(){selectSlot(sandbox);load('已退出检修演练')}
+})
 $('slot').onclick=()=>{
+  if(training.current)return training.desk()
   if(!save()){recover();return}
-  selectSlot(!sandbox);load();replace(state)
-  toast(sandbox?'工业沙盒 · 主线已单独保存':'主线 · 工业沙盒已单独保存')
+  selectSlot(!sandbox);load(sandbox?'工业沙盒 · 主线已单独保存':'主线 · 工业沙盒已单独保存')
 }
 $('pause').onclick=togglePause
 $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;playState()}
@@ -512,6 +551,7 @@ $('veil').onclick=e=>{if(e.target===$('veil'))close()}
 $('brief').onclick=orderPage;$('stats').onclick=stats
 $('pin').onclick=pin
 $('suggest').onclick=()=>{
+  if(training.current)return training.verify()
   const o=FT.order(state)
   if(o.ready)claim()
   else if(o.hint)locate(o.hint)
@@ -567,15 +607,19 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();world.scale(Math.exp(-.00
 document.addEventListener('pointerdown',()=>{if(!primed||ctx?.state==='suspended')unlock()})
 document.addEventListener('click',e=>{if(e.target.closest('button')&&e.target.closest('button').id!=='audio')cue('click')})
 globalThis.ftBack=()=>{
+  if(recovery.busy)return true
   if(!$('veil').hidden){close();return true}
   if(sel||tool!=='select'||ops.batch){mode('select');return true}
+  if(training.current){training.desk();return true}
   return false
 }
 document.addEventListener('keydown',e=>{
+  if(recovery.busy||hiddenAt!==null)return
   if(e.key==='Escape'){globalThis.ftBack();return}
   if(!$('veil').hidden||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
   if(!primed)unlock()
   if(e.code==='Space'){e.preventDefault();togglePause()}
+  if(e.code==='KeyT')training.desk()
   if(e.code==='KeyH')mentor.open()
   if(e.code==='KeyW')waterDesk.open()
   if(e.code==='KeyF')fleet.open()
@@ -593,12 +637,11 @@ document.addEventListener('visibilitychange',()=>document.hidden?suspend():resum
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();save();toast('图形上下文已中断，正在恢复…',10000)})
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 setInterval(()=>{if(hiddenAt===null)save()},15000)
-mode('select');home();world.rebuild(state);playState();update()
-last=performance.now()
+load()
 let prevPaint=-Infinity
 function frame(now){
   requestAnimationFrame(frame)
-  if(hiddenAt!==null||document.hidden||now-prevPaint<1000/(prefs.eco?(world.r.software?12:28):world.r.software?18:46))return
+  if(recovery.busy||hiddenAt!==null||document.hidden||now-prevPaint<1000/(prefs.eco?(world.r.software?12:28):world.r.software?18:46))return
   prevPaint=now
   const dt=Math.max(0,(now-last)/1000);last=now
   const previousRace=state.dispatch.last

@@ -226,3 +226,97 @@ test('夜间水网指示灯保留本色，动态叶片、盐晶及断管重连�
   w.lightMode='day'
   step()
 })
+
+test('固定镜头复用光照，活动投影与遮挡退去后恢复原色，日暮和原地改灯不会残留旧颜色',()=>{
+  const s=F.create(),{w,r,step}=fixture(s)
+  w.lightMode='night'
+  s.paused=true
+  step()
+  const layer=r.layer
+  assert.equal(layer.receiver,undefined,'the first frame does not allocate the lighting cache')
+  assert.ok(w.architecture.length)
+  for(const marker of w.architecture){
+    assert.ok(r.fixed.has(marker.children[0]))
+    assert.ok(!r.fixed.has(marker.children[1]))
+  }
+  step()
+  const {lit,receiver}=layer
+  assert.equal(receiver.length,r.w*r.h)
+  assert.equal(lit.length,r.w*r.h)
+  // Confirm actual reuse, rather than just a populated but unread buffer.
+  let reads=0
+  layer.lit=new Proxy(lit,{get(array,key){reads++;return array[key]}})
+  try{step({selected:{x:8,z:9}})}finally{layer.lit=lit}
+  assert.ok(reads>1000)
+  step()
+  const clean=r.ctx.output
+  const probe=Models.bake(b=>b.box(11,2.4,11.5,2,.3,2,0xc55d40))
+  w.scene.add(probe)
+  step()
+  let shade=0,cover=0
+  for(let i=0;i<receiver.length;i++){
+    const sample=receiver[i]-1
+    if(sample<0)continue
+    if(r.depth[i]<layer.depth[i])cover++
+    else if(r.shadows[sample]!==layer.shadow[sample]&&clean[i*4]!==r.ctx.output[i*4])shade++
+  }
+  assert.ok(shade>100&&cover>100,'both a silhouette and its cast shadow cross cached surfaces')
+  probe.removeFromParent()
+  probe.geometry.dispose()
+  step()
+  compare(clean,r.ctx.output,'after obstruction')
+  const lamps=r.lights.slice()
+  r.lights.fill(0)
+  step()
+  assert.ok(r.ctx.output.some((n,i)=>n!==clean[i]))
+  r.lights.set(lamps)
+  step()
+  compare(clean,r.ctx.output,'after lamp edit')
+  w.lightMode='auto'
+  s.tick=2000
+  step()
+  assert.ok(r.night>0&&r.night<1)
+  assert.equal(layer.night,null)
+  w.lightMode='day'
+  step();step()
+  assert.equal(layer.night,0)
+  assert.equal(layer.lit,lit)
+  assert.equal(layer.receiver,receiver)
+  w.lightMode='night'
+  step();step()
+  assert.equal(layer.night,1)
+  w.turn();step()
+  assert.equal(layer.night,null)
+  step();step()
+  assert.equal(layer.night,1)
+})
+
+test('连续跨港跳转借用光照内存，回访大港恢复静态面，停留后重新着色，编辑后清除旧港',()=>{
+  const s=F.decode(JSON.stringify(FTSeed),0).state,{w,r,step}=fixture(s)
+  w.lightMode='night'
+  const jump=i=>{w.focus(F.regions[i],.62);step()}
+  jump(4)
+  const layer=r.layer
+  jump(5)
+  const {receiver,lit,back}=layer
+  assert.ok(back.weight>0)
+  assert.equal(back.depth.buffer,receiver.buffer)
+  const anchor=back.camera.clone()
+  jump(8);jump(11)
+  assert.ok(back.camera.equals(anchor))
+  const attrs=w.architecture[4].children[0].geometry.attributes,p=attrs.position
+  Object.defineProperty(attrs,'position',{configurable:true,get(){throw Error('a return jump should restore the static shell')}})
+  try{w.focus(F.regions[4],.62);w.draw(s,.03,null,null,false)}
+  finally{Object.defineProperty(attrs,'position',{configurable:true,writable:true,value:p})}
+  assert.ok(layer.camera.equals(anchor))
+  step()
+  assert.equal(back.weight,0)
+  assert.equal(layer.lit,lit)
+  assert.equal(layer.receiver,receiver)
+  jump(5)
+  assert.ok(back.weight>0)
+  w.rebuild(s)
+  assert.equal(back.weight,0)
+  jump(4)
+  step()
+})

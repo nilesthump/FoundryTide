@@ -10,9 +10,13 @@ const buttons=(attr,fn)=>document.querySelectorAll('[data-'+attr+']').forEach(el
 const set=(id,value)=>{const el=$(id);if(el&&el.textContent!==String(value))el.textContent=value}
 const on=(id,fn)=>{if($(id))$(id).onclick=fn}
 const price=(s,id)=>V.price(s,id)+'%'
-const cargo=(s,need,settling=false)=>Object.entries(need).map(([k,q])=>{
+const cargo=(s,need,settling=false,desk=null)=>Object.entries(need).map(([k,q])=>{
   const have=V.stock(s,k)
-  return '<div class="crate">'+icon(k)+'<b>'+F.items[k].name+'</b> × '+q+(settling?'':'<span id="supply-'+k+'" class="'+(have<q?'low':'')+'">可购 '+money(have)+'</span>')+'</div>'
+  const row=icon(k)+'<b>'+F.items[k].name+'</b> × '+q
+  if(settling)return '<div class="crate">'+row+'</div>'
+  const stock='<span '+(desk==='fleet'?'id="supply-'+k+'" ':'')+'class="'+(have<q?'low':'')+'">可购 '+money(have)+'</span>'
+  if(desk===null)return '<div class="crate">'+row+stock+'</div>'
+  return '<button class="crate" data-supply="'+k+'" data-desk="'+desk+'">'+row+stock+'<i>诊断 ›</i></button>'
 }).join('')
 const paths=V.ports.map(p=>{
   const mx=(p.x+267)/2+(p.y-162)*.19,my=(p.y+162)/2-(p.x-267)*.19
@@ -77,10 +81,10 @@ function install(game){
     const managed=s.dispatch.rules[ship]
     const target=managed?'<button class="action primary" id="ctrlCurrent">已排班 · 查看调度 →</button>':o?'<div class="sailing"><b id="eta"></b><div class="strip"><i id="seaProgress"></i></div></div><button id="unload" class="action primary" '+(q.ready?'':'disabled')+'>结算回款</button>':
       '<button id="embark" class="action primary" '+(locked?'disabled':'')+'>'+(locked?q.message:'核对并启航 →')+'</button>'
-    const detail='<aside class="manifest">'+nav+(o?'':picking)+cargo(s,q.need,!!o)+moneyLine+target+'</aside>'
+    const detail='<aside class="manifest">'+nav+(o?'':picking)+cargo(s,q.need,!!o,'fleet')+moneyLine+target+'</aside>'
     const outlook=Array.from({length:5},(_,i)=>'<span>'+(i?'第 '+i+' 轮':'当前')+'<b>'+V.price(s,id,i)+'%</b></span>').join('')
     const right='<div class="marketSeries">'+outlook+'</div><div class="marketMeta"><b id="seaClock"></b><span>不再发船时的报价</span></div>'
-    const below='<div class="captain"><button id="seaBook">航海日志</button><button id="control" title="自动调度 J">自动调度</button><button id="findCargo">'+(id===5?'定位航海仪产线':'前往供货港')+' ↗</button></div>'
+    const below='<div class="captain"><button id="seaBook">航海日志</button><button id="control" title="自动调度 J">自动调度</button><button id="findCargo">'+(id===5?'定位航海仪产线':'供货诊断')+' ↗</button></div>'
     pane('远洋船队',status(s)+selectBoat(s)+'<div id="dispatch"><section>'+chart(s,id)+right+'</section>'+detail+'</div>'+below,keep)
     buttons('boat',i=>{ship=i;n=1;show(true)})
     buttons('destination',i=>{
@@ -90,12 +94,14 @@ function install(game){
     buttons('load',k=>{n=k;show(true)})
     on('control',()=>room.open(ship));on('ctrlCurrent',()=>room.open(ship))
     on('yard',yard);on('seaBook',guide)
+    const inspect=item=>root.Supply.open(game,{item,requests:[{name:p.name,note:(o?'同航次补货 ':'')+(o?.n||n)+' 批',need:q.need}],back:()=>show(),backLabel:'船队'})
+    document.querySelectorAll('[data-supply]').forEach(b=>b.onclick=()=>inspect(b.dataset.supply))
     on('findCargo',()=>{
-      if(id===5){
-        if(!s.tech.includes('navigation'))return game.ops.technology('navigation')
-        if(!F.get(s,107,93)||F.get(s,107,93).type!=='compass')return game.ops.project('navigator')
-        game.ops.go({x:107,z:93,name:'导航装配台'},1.25)
-      }else game.ops.go(F.regions[p.origin],.81)
+      if(id!==5)return inspect()
+      const line=root.Supply.snapshot(s,'navigator').lines[0]
+      if(line)return game.ops.go({...line.source,name:'导航装配台'},1.25)
+      if(!s.tech.includes('navigation'))return game.ops.technology('navigation')
+      game.ops.project('navigator')
     })
     on('embark',()=>confirm(q))
     on('unload',()=>{
@@ -117,10 +123,14 @@ function install(game){
     const cards=V.names.slice(0,f.berths.length+1).map((name,i)=>{
       const l=f.berths[i]||0,b=V.shipQuote(s,F.items,i)
       return '<div class="refit"><div class="cargoName">'+icon('vessel')+'<span>'+name+'<small>'+(l?l+' 级 · 载 '+V.capacity(l)+' 批':'新船')+'</small></span></div>'+
-        (b.need?'<p>需要 '+b.required+' 枚航印 · '+money(b.cost)+' 金</p>'+cargo(s,b.need)+'<button class="action '+(b.ok?'primary':'')+'" data-refit="'+i+'" '+(b.ok?'':'disabled')+'>'+(b.ok?(l?'升级至 '+b.level+' 级':'购入新船'):b.message)+'</button>':'<p>已升至最高级</p>')+'</div>'
+        (b.need?'<p>需要 '+b.required+' 枚航印 · '+money(b.cost)+' 金</p>'+cargo(s,b.need,false,i)+'<button class="action '+(b.ok?'primary':'')+'" data-refit="'+i+'" '+(b.ok?'':'disabled')+'>'+(b.ok?(l?'升级至 '+b.level+' 级':'购入新船'):b.message)+'</button>':'<p>已升至最高级</p>')+'</div>'
     }).join('')
     pane('船坞 · 建造与改装',status(s)+'<p>每个港口完成第 1、3、8 航次各得一枚航印。二级船可装两批，航时缩短约 15%。三级船可装四批，航时缩短约 30%。航印永久保留。</p><div class="refits">'+cards+'</div><div class="captain"><button id="checkYard">刷新库存</button><button id="returnFleet">返回航图</button></div>')
     on('returnFleet',()=>show());on('checkYard',yard)
+    document.querySelectorAll('[data-supply]').forEach(b=>b.onclick=()=>{
+      const berth=+b.dataset.desk,plan=V.shipQuote(s,F.items,berth)
+      root.Supply.open(game,{item:b.dataset.supply,requests:[{name:V.names[berth],note:plan.level===1?'购船用料':'升级用料',need:plan.need}],back:yard,backLabel:'船坞'})
+    })
     buttons('refit',i=>{
       const b=V.shipQuote(s,F.items,i)
       if(!b.ok)return yard()
@@ -141,7 +151,11 @@ function install(game){
     const f=s.fleet
     set('seaClock',s.paused?'已暂停':'换价 '+clock(V.stats(s).refresh))
     set('fleetCash',money(s.coins)+' 金')
-    for(const k of Object.keys(V.ports[id].cargo))set('supply-'+k,'可购 '+money(V.stock(s,k)))
+    for(const [k,qty] of Object.entries(V.ports[id].cargo)){
+      const have=V.stock(s,k)
+      set('supply-'+k,'可购 '+money(have))
+      $('supply-'+k)?.classList.toggle('low',have<qty*n)
+    }
     f.berths.forEach((_,i)=>{
       const o=f.orders.find(t=>t.ship===i)
       if(!o){if(s.dispatch.rules[i])set('boat'+i,'自动 · 待命');return}

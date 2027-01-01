@@ -1,4 +1,4 @@
-# 技术栈与运行时 · v2.4.0
+# 技术栈与运行时 · v2.5.0
 
 [决策记录](adr.md) · [规格与追踪](spec-tasks.md) · [测试定义](testing.md) · [迭代路线](roadmap.md) · [第一版 UML](v1/architecture.md)
 
@@ -16,7 +16,7 @@
 | Android | Java、Activity、Android System WebView | [宿主](../native/android/MainActivity.java)从 APK assets 读游戏，共用应用私有 DOM 存储。最低 API 26，目标 API 36 |
 | 构建与测试 | Node.js、Python、Playwright、Go test、Android SDK、FFmpeg、GitHub Actions | Node 可直接运行无界面工厂。Python 编排升级检查、浏览器测试与实机录制，FFmpeg 编码官网视频 |
 
-开发机需要这些构建工具。玩家只需可用的浏览器或相应平台包。没有账号、远程数据库或持续运行的游戏服务器。核心模拟和绘制共用主线程，因此长时间离线恢复及大跨度镜头跳转仍可能造成等待。
+开发机需要这些构建工具。玩家只需可用的浏览器或相应平台包。没有账号、远程数据库或持续运行的游戏服务器。核心模拟和绘制共用主线程。离线重演会定期让出主线程，校验、重建和大跨度镜头跳转仍可能造成等待。
 
 ## 模块职责
 
@@ -29,6 +29,9 @@
 | `web/voyages.js`、`fleet.js` | 外港买卖、改装、船票、返航和回款 | [外海船队](iteration-2.2.md)独立于工厂内部的频道运输 |
 | `web/dispatch.js`、`control.js` | 自动选港、赛程和回款账本 | [调度策略](iteration-2.3.md)每 20 拍检查授权，先回款再出航 |
 | `web/mentor.js`、`diagnose.js` | 首航引导、物流追踪和故障定位 | 读取实际设备、库存和船票。改造需玩家确认 |
+| `web/recovery.js` | 通过 MessageChannel 驱动恢复任务，展示进度、收支、耗油和离线交付 | 只交接完整工厂。工厂格式仍为 6，交班单只留在本次会话 |
+| `web/supply.js` | 读取设备、配方、通道、水电和仓储，按需生成 [供货诊断](supply.md) | 查询不占用货物，快照不能保证未来交付 |
+| `web/drills.js`、`drill-ui.js` | 在独立工厂生成 [六处现场](drills.md)，对副本试车并按改动格数和提示计分 | 只把最佳星级写进独立的本机键，退出重新从 Vault 读取原工厂 |
 | `web/plans.js` | Plans 提取矩形、旋转布局、搜索路径、报价和创建施工副本 | 调用 FT 的放置规则。返回副本，由客户端决定换入。 |
 | `web/industry.js` | Industry 管理航图、航线、研究、工程、图纸、设施目录和施工预览 | 读取当前工厂，向 FT 或 Plans 发命令。以最近港区归类统计，归类不改变供电或生产。 |
 | `web/app.js` | 活动存档、全厂生产报告、输入、菜单、音效、暂停与倍速、主循环、前后台事件 | 通过 `Industry.install` 注入当前状态访问器及保存、刷新、提交回调。 |

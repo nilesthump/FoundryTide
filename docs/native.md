@@ -28,11 +28,11 @@ sequenceDiagram
   V->>S: 定期或切后台时保存
 ```
 
-## 从 1.0.0、2.0.0、2.1.0、2.2.0 或 2.3.0 覆盖升级
+## 从 1.0.0、2.0.0、2.1.0、2.2.0、2.3.0 或 2.4.0 覆盖升级
 
-Android 沿用包名 `io.github.nilesthump.foundrytide`、原签名证书和资产入口。2.4.0 的 versionCode 为 6，可从版本码 1–5 覆盖安装。保留既有应用数据，卸载前请先导出存档。Windows 沿用原始文件路径、浏览器配置目录和页面地址。存档格式迁移在游戏逻辑层完成，两个宿主不解析或清空存档。
+Android 沿用包名 `io.github.nilesthump.foundrytide`、原签名证书和资产入口。2.5.0 的 versionCode 为 7，可从版本码 1–6 覆盖安装。2.4.0 和 2.5.0 均使用格式 6 的存档。保留既有应用数据，卸载前请先导出存档。Windows 沿用原始文件路径、浏览器配置目录和页面地址。存档格式迁移在游戏逻辑层完成，两个宿主不解析或清空存档。
 
-发布前在旧版留一份包含在途货物的存档，关闭应用，直接安装升级版。分别验证从旧版恢复的机器数量、库存、资金和订单，并在新版继续生产、重启后再次读取。Android 升级验证可用 `adb install -r dist/FoundryTide-2.4.0-Android.apk`，不应先卸载旧包。Windows 应在与旧版相同的浏览器环境内验证。
+发布前在旧版留一份包含在途货物的存档，关闭应用，直接安装升级版。分别验证从旧版恢复的机器数量、库存、资金和订单，并在新版继续生产、重启后再次读取。Android 升级验证可用 `adb install -r dist/FoundryTide-2.5.0-Android.apk`，不应先卸载旧包。Windows 应在与旧版相同的浏览器环境内验证。
 
 ### 决策 N2 · Android 返回键
 
@@ -53,30 +53,31 @@ Android 13 及以上接入系统返回回调，Android 8–12 走 Activity 的 `
 | N-05 | Android 系统交互 | 横竖屏连续切换，检查刘海边距与键盘，切后台确认静音。打开工具和弹窗，逐次用实体键或系统手势返回，依次检查关窗、取消工具和切后台。旋转后不应重置产线。 |
 | N-06 | 包内资源升级 | 使用旧 APK 与离线包的资源启动游戏，保留固定页面路径和独立浏览器配置，升级后重开，检查旧槽迁移、重启、返回键的网页回调和继续生产。 |
 | N-07 | Windows 启动器回归 | Windows 专项测试使用临时用户配置，启动器展开内嵌目录，故意改坏入口并重新启动，核对配置文件保留、参数和所有资源。可额外用已安装的 Edge 或 Chrome 在无头模式下检查初始订单。 |
-| N-08 | Android 模拟器覆盖 | 测试机先验证新版本纯净安装，再切到旧版本建档。使用同一临时证书签发的 APK 和系统包管理器原地升级 2.3.0 → 2.4.0，检查暂停、委托、航次、返航结算和再次重启。另在 986 台沙盒中启动盐田试车，旋转屏幕，观察 20 秒生产与两次进程内存读数。领取奖励后重启，核对水网和试车进度。参见[执行流程](android-smoke.md) |
+| N-08 | Android 模拟器覆盖 | 测试机先验证新版本纯净安装，再切到旧版本建档。使用同一临时证书签发的 APK 和系统包管理器原地升级 2.4.0 → 2.5.0，检查暂停、委托、航次、返航结算和再次重启。另在 986 台沙盒中启动盐田试车，旋转屏幕，观察 20 秒生产与两次进程内存读数。领取奖励后重启，核对水网和试车进度。恢复生产并强停进程 16 秒，再次冷启动后检查离线生产。参见[执行流程](android-smoke.md) |
 
 本机静态及构建自动化覆盖 N-01 至 N-03。另可用下述脚本复核 N-06。N-04、N-05 须在目标平台另行验证，构建成功和网页模拟无法代替设备验收。
 
 ### 离线迁移复测
 
-从 [v1.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v1.0.0)、[v2.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.0.0)、[v2.1.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.1.0)、[v2.2.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.2.0) 和 [v2.3.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.3.0) 的正式附件各取 Android APK 和 Web ZIP。保留原文件名，放在同一个本地目录。准备已通过发行包检查的新版目录、Python Playwright 和 Chromium。在仓库根目录执行下列命令，可用 `FT_CHROMIUM` 指向本地 Chromium 可执行文件。
+从 [v1.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v1.0.0)、[v2.0.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.0.0)、[v2.1.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.1.0)、[v2.2.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.2.0)、[v2.3.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.3.0) 和 [v2.4.0](https://github.com/nilesthump/FoundryTide/releases/tag/v2.4.0) 的正式附件各取 Android APK 和 Web ZIP。保留原文件名，放在同一个本地目录。准备已通过发行包检查的新版目录、Python Playwright 和 Chromium。在仓库根目录执行下列命令，可用 `FT_CHROMIUM` 指向本地 Chromium 可执行文件。
 
 ```bash
 python3 -B tests/release.py dist
 python3 native/upgrade.py "$HOME/FoundryTide-old" dist
 ```
 
-默认核验五个版本的十份旧包。脚本比对固定 SHA-256，按每个来源创建独立浏览器配置，先用旧包建档，再用新包升级、重启。每次只加载当次包内的资源，沿用相同的页面路径和配置目录。复现单个版本的故障时可在命令前加 `FT_UPGRADE_VERSIONS=2.3.0`，也可使用逗号分隔多个完整版本号。发布验收应清除此变量，跑完十组。
+默认核验六个版本的十二份旧包。脚本比对固定 SHA-256，按每个来源创建独立浏览器配置，先用旧包建档，再用新包升级、重启。每次只加载当次包内的资源，沿用相同的页面路径和配置目录。复现单个版本的故障时可在命令前加 `FT_UPGRADE_VERSIONS=2.4.0`，也可使用逗号分隔多个完整版本号。发布验收应清除此变量，跑完十二组。
 
 | 旧包 | 建档与升级后保留的状态 |
 | --- | --- |
-| 全部 | 通过游戏按钮接通断带后暂停。升级到格式 6 后检查工厂、资金、时钟和历史交付量。水网研究尚未解锁，海盐晶、燃油消耗和试车进度均为零。再次重启后可返回菜单并恢复生产 |
-| v2.0 起 | 主线与沙盒独立，设备和研究列表均保持原样。v2.0、v2.1 保留 854 台，v2.2、v2.3 保留 972 台。只有新建沙盒会载入 986 台的示范厂 |
+| 全部 | 通过游戏按钮接通断带后暂停。升级后检查存档格式 6、工厂、资金、时钟和历史交付量。v2.3 及更早的存档保持水网研究锁定，海盐晶、燃油消耗和试车进度均为零。再次重启后可返回菜单并恢复生产 |
+| v2.0 起 | 主线与沙盒独立，设备和研究列表均保持原样。v2.0、v2.1 保留 854 台，v2.2、v2.3 保留 972 台。v2.4 保留原来的 986 台，旧沙盒不会补建示范水网 |
 | v2.1 起 | 主线保留已签约的商会委托 |
 | v2.2 起 | 补带前等 8 份铁矿交付，向灯塔湾发船，保留在途订单与回购量 |
-| v2.3 | 沙盒先向红岩船台完成手动贸易，启动首场赛程，配置赛程优先并保留 5,000 金。升级后检查整份调度状态，包括规则、账本和进行中的赛程 |
+| v2.3 起 | 沙盒先向红岩船台完成手动贸易，启动首场赛程，配置赛程优先并保留 5,000 金。升级后检查整份调度状态，包括规则、账本和进行中的赛程 |
+| v2.4 | 保留已解锁的水网研究、非零海盐晶与燃油消耗、进行中的盐田试车。升级后与再次重启时均将试车截止时间、初始产量和消耗量与旧档逐项核对 |
 
-Android 分支解包 `assets/` 后在触屏尺寸的 Chromium 下测试。Windows 嵌入资产由 PE 校验覆盖，另用独立 Web ZIP 复测桌面尺寸。十组均使用隔离存档，不执行 Android 系统安装器或 Windows EXE。系统级覆盖安装另见 N-08。
+Android 分支解包 `assets/` 后在触屏尺寸的 Chromium 下测试。Windows 嵌入资产由 PE 校验覆盖，另用独立 Web ZIP 复测桌面尺寸。十二组均使用隔离存档，不执行 Android 系统安装器或 Windows EXE。系统级覆盖安装另见 N-08。
 
 ### Windows 临时配置复测
 

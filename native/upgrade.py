@@ -35,8 +35,13 @@ PREVIOUS = {
         'Android.apk': 'b5a2614470d58e8f63966906e22941bc74afa6f9066250533de4adfb7b98117d',
         'Web.zip': 'c19a3a22e3feaa4dd1334a9d9760197d547160e949fb3a86aecd2ec4abb371a4',
     },
+    '2.4.0': {
+        'Android.apk': '02e1001e10608161afaf68f537d90436a4bf6274a745d2115fbe2fae42c03c7e',
+        'Web.zip': 'bb3408d37e615d2641d0e09174ad6f54be8339d686ea55ef19603783fc9e56c5',
+    },
 }
-SCHEMAS = {'1.0.0': 1, '2.0.0': 2, '2.1.0': 3, '2.2.0': 4, '2.3.0': 5}
+SCHEMAS = {'1.0.0': 1, '2.0.0': 2, '2.1.0': 3, '2.2.0': 4, '2.3.0': 5, '2.4.0': 6}
+SANDBOX_SIZE = {2: 854, 3: 854, 4: 972, 5: 972, 6: 986}
 PRIMARY = 'foundrytide.v1'
 SANDBOX = 'foundrytide.empire.v2'
 
@@ -88,6 +93,8 @@ def run(pw, before, after):
                     target.tap()
                 else:
                     target.click()
+                if selector == '#slot':
+                    page.wait_for_selector('#loading', state='hidden')
 
             def read(slot):
                 return json.loads(page.evaluate('slot=>localStorage.getItem(slot)',slot))
@@ -113,7 +120,7 @@ def run(pw, before, after):
                     assert len(saved[PRIMARY]['state']['fleet']['orders']) == 1
                 if old_format >= 2:
                     press('#slot')
-                    if old_format == 5:
+                    if old_format >= 5:
                         # Earn a seal, start a race and configure a real dispatch rule
                         # in the old sandbox. Do not edit the save or seed the clock.
                         press('#speed')
@@ -131,14 +138,25 @@ def run(pw, before, after):
                         page.locator('#ctrlReserve').fill('5000')
                         press('#ctrlApply')
                         press('#close')
+                    if old_format >= 6:
+                        # Carry a live salt trial across both upgrade and restart.
+                        press('#hydro')
+                        press('#waterStart')
+                        press('#close')
                     press('#pause')
                     saved[SANDBOX] = read(SANDBOX)
-                    assert saved[SANDBOX]['state']['paused']
-                    assert len(saved[SANDBOX]['state']['machines']) == (972 if old_format >= 4 else 854)
-                    if old_format == 5:
-                        d = saved[SANDBOX]['state']['dispatch']
+                    sandbox = saved[SANDBOX]['state']
+                    assert sandbox['paused']
+                    assert len(sandbox['machines']) == SANDBOX_SIZE[old_format]
+                    if old_format >= 5:
+                        d = sandbox['dispatch']
                         assert d['active']['id'] == 0 and d['rules'][0]['strategy'] == 'target'
                         assert d['rules'][0]['reserve'] == 5000
+                    if old_format >= 6:
+                        h = sandbox['hydro']
+                        assert 'hydro' in sandbox['tech'] and sandbox['totals']['salt'] > 0
+                        assert h['burned'] > 0 and h['stage'] == 0
+                        assert h['active']['end'] > sandbox['tick'] and not h['active']['finish']
                     press('#slot')
             else:
                 for slot, old in saved.items():
@@ -148,8 +166,11 @@ def run(pw, before, after):
                     assert old['version'] == old_format and new['version'] == 6
                     expected = page.evaluate('old=>FT.decode(JSON.stringify(old), old.at).state',old)
                     assert new['state'] == expected, f'{archive.name}: {slot} state differs'
-                    assert new['state']['hydro'] == {'stage': 0, 'burned': 0, 'active': None}
-                    assert new['state']['totals']['salt'] == 0 and 'hydro' not in new['state']['tech']
+                    if old_format >= 6:
+                        assert new['state']['hydro'] == old['state']['hydro']
+                    else:
+                        assert new['state']['hydro'] == {'stage': 0, 'burned': 0, 'active': None}
+                        assert new['state']['totals']['salt'] == 0 and 'hydro' not in new['state']['tech']
                     assert all(new['state']['totals'][k] == v for k, v in old['state']['totals'].items())
                     for field in ('coins','paused','stage','tick','micros','work','recent'):
                         assert new['state'][field] == old['state'][field], field
@@ -161,7 +182,7 @@ def run(pw, before, after):
                     if old_format >= 4:
                         for k, v in old['state']['fleet'].items():
                             assert new['state']['fleet'][k] == v, k
-                    if old_format == 5:
+                    if old_format >= 5:
                         assert new['state']['dispatch'] == old['state']['dispatch']
                     if slot == SANDBOX:
                         press('#slot')

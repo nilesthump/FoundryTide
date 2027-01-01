@@ -332,10 +332,14 @@ class World {
     this.windowKey=id
     this.factory.clear();this.cargo.clear();this.base.clear()
     // Only geometry owned by this stream is fixed until the next stream().
-    // Ships, landmarks, coast, cargo, selection and previews remain live.
+    // Moving landmark parts, ships, coast, cargo and overlays stay live.
     const fixed=this.r.software?new WeakSet():null
     const freeze=o=>{if(o.isMesh)fixed.add(o)}
-    for(const marker of this.architecture)this.base.add(marker)
+    for(const marker of this.architecture){
+      this.base.add(marker)
+      // Islands.build puts the mast/base first, the animated part second.
+      fixed?.add(marker.children[0])
+    }
     for(const {ship} of this.ships)this.base.add(ship)
     const seen=new Set(),machines=[]
     for(let u=xa;u<=xb;u++)for(let v=za;v<=zb;v++){

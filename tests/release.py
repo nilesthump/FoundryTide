@@ -52,7 +52,9 @@ class Entrypoint(HTMLParser):
         for dependency, user in (('catalog.js', 'sim.js'), ('commerce.js', 'sim.js'), ('voyages.js', 'sim.js'),
                                  ('dispatch.js', 'sim.js'), ('hydro.js', 'sim.js'), ('fleet.js', 'app.js'),
                                  ('control.js', 'app.js'), ('mentor.js', 'app.js'), ('hydro-ui.js', 'app.js'),
-                                 ('sim.js', 'app.js'), ('world.js', 'app.js')):
+                                 ('diagnose.js', 'supply.js'), ('supply.js', 'fleet.js'), ('supply.js', 'control.js'),
+                                 ('sim.js', 'recovery.js'), ('recovery.js', 'app.js'),
+                                 ('empire.js', 'drills.js'), ('drills.js', 'drill-ui.js'), ('drill-ui.js', 'app.js'), ('sim.js', 'app.js'), ('world.js', 'app.js')):
             assert dependency in self.scripts and user in self.scripts, f"Missing {dependency} or {user}"
             assert self.scripts.index(dependency) < self.scripts.index(user), f"Load {dependency} before {user}"
 

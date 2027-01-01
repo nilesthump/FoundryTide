@@ -118,6 +118,6 @@ function path(report,key){
   while(row){route.push(row);row=rows.get(row.parent)}
   return route.reverse()
 }
-globalThis.Diagnose={scan,path}
+globalThis.Diagnose={scan,path,network,isRelay:m=>transit.has(m.type)}
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.Diagnose
 })(globalThis.FT||(typeof require==='function'&&require('./sim.js')))

@@ -13,9 +13,9 @@ function raster(g,transform,normal,mat,depth,W,H,rgba){
   const p=g.attributes.position.array,n=g.attributes.normal.array
   const colors=g.attributes.color?.array, m=transform.elements, a=normal.elements
   const flat=mat.isMeshBasicMaterial
-  // Opaque pass only. The fourth byte doubles as the material flag in
-  // the cached layer, avoiding a separate full-size emissive mask.
-  const alpha=flat?254:255
+  // Opaque canvas. Until shade() restores 255, the fourth byte records
+  // whether we wrote an emissive (254) or shaded (253) surface.
+  const alpha=flat?254:253
   const paint=mat.color
   for(let i=0;i<p.length;i+=9){
     const x=p[i],y=p[i+1],z=p[i+2]
@@ -84,6 +84,94 @@ function offset(m,x,y){
   out.elements[12]+=x;out.elements[13]+=y
   return out
 }
+// The light atlas is 64 KiB. Check its contents so that even in-place
+// lamp edits cannot reuse previous lighting in an unchanged projection.
+function sameLights(a,b){
+  if(!a||!b||a.length!==b.length)return false
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false
+  return true
+}
+function shade(r,m,a,night,lights,rgb,words,layer){
+  const {w,h,depth,shadows,size:N}=r
+  const {receiver,lit}=layer||{}
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+    const z=depth[i]
+    if(z===2)continue
+    // With an opaque canvas, alpha stays 255 behind all dynamic
+    // geometry. Raster writes 253/254 even on a float32 depth tie.
+    const fixed=receiver&&rgb[i*4+3]!==253&&rgb[i*4+3]!==254
+    if(fixed){
+      const texel=receiver[i]
+      if(texel&&shadows[texel-1]===layer.shadow[texel-1]){
+        words[i]=lit[i]
+        continue
+      }
+      words[i]=layer.color[i]
+    }
+    const flat=rgb[i*4+3]===254
+    rgb[i*4+3]=255
+    if(flat)continue
+    const u=Math.round(m[0]*x+m[4]*y+m[8]*z+m[12]),v=Math.round(m[1]*x+m[5]*y+m[9]*z+m[13])
+    if(u<0||v<0||u>=N||v>=N)continue
+    const sample=v*N+u
+    const d=m[2]*x+m[6]*y+m[10]*z+m[14]
+    const height=a[1]*x+a[5]*y+a[9]*z+a[13],underwater=height<-.42
+    const j=i*4
+    if(underwater){rgb[j]*=.45;rgb[j+1]=rgb[j+1]*.5+65;rgb[j+2]=rgb[j+2]*.5+87}
+    else if(d>shadows[sample]+.0011){rgb[j]*=.72;rgb[j+1]*=.75;rgb[j+2]*=.8}
+    if(night>.001&&lights){
+      const wx=a[0]*x+a[4]*y+a[8]*z+a[12]+.409,wz=a[2]*x+a[6]*y+a[10]*z+a[14]+.407
+      const u=Math.floor(wx),v=Math.floor(wz),dy2=(height-.645)**2
+      let amber=0,cyan=0
+      for(let l=v;l<=v+1;l++)for(let k=u;k<=u+1;k++){
+        if(k<0||l<0||k>=128||l>=128)continue
+        const offset=(k+128*l)*4
+        if(!lights[offset]&&!lights[offset+1])continue
+        const sq=(wx-k)**2+(wz-l)**2+dy2,falloff=max(0,1-.68*sq)
+        const glow=falloff*falloff/(.48+sq)
+        if(lights[offset])amber+=glow
+        else cyan+=glow
+      }
+      rgb[j]=rgb[j]*(1-.58*night)+night*(amber*105+cyan*9)
+      rgb[j+1]=rgb[j+1]*(1-.39*night)+night*(amber*59+cyan*88)
+      rgb[j+2]=rgb[j+2]*(1-.18*night)+night*(amber*13+cyan*103)
+    }
+    // Only cache receivers unaffected by mobile cast shadows. Leave
+    // the clean colour intact until a moving shadow clears the texel.
+    if(fixed&&shadows[sample]===layer.shadow[sample]){
+      receiver[i]=sample+1
+      lit[i]=words[i]
+    }
+  }
+}
+function reserve(layer){
+  if(layer.receiver)return
+  layer.receiver=new Uint32Array(layer.depth.length)
+  layer.lit=new Uint32Array(layer.depth.length)
+}
+// On successive long jumps the lighting buffers would be idle. Keep
+// the most expensive full view there, plus one extra lamp depth map.
+// A stationary frame immediately takes the buffers back for lighting.
+function revisit(layer,matrix,light){
+  let back=layer.back
+  if(back?.weight&&back.camera.equals(matrix)&&back.light.equals(light)){
+    layer.camera.copy(matrix);layer.light.copy(light)
+    layer.depth.set(back.depth);layer.color.set(layer.lit)
+    layer.shadow.set(back.shadow);layer.weight=back.weight
+    return true
+  }
+  if(layer.weight>(back?.weight||0)){
+    reserve(layer)
+    back=layer.back||={
+      camera:new M(),light:new M(),depth:new Float32Array(layer.receiver.buffer),
+      shadow:new Float32Array(layer.shadow.length)
+    }
+    back.camera.copy(layer.camera);back.light.copy(layer.light)
+    back.depth.set(layer.depth);layer.lit.set(layer.color)
+    back.shadow.set(layer.shadow);back.weight=layer.weight
+  }
+  return false
+}
 class TideRaster {
   constructor(canvas){
     this.canvas=canvas
@@ -99,6 +187,7 @@ class TideRaster {
     // A sector swap can retain overlap when its layout was not edited.
     this.fixed=meshes
     if(!meshes||!revision||revision!==this.revision)this.ready=false
+    if(!this.ready&&this.layer?.back)this.layer.back.weight=0
     this.revision=revision
     if(!meshes)this.layer=null
   }
@@ -142,6 +231,7 @@ class TideRaster {
     const frustum=new T.Frustum().setFromProjectionMatrix(projection)
     const transform=new M(),normal=new T.Matrix3()
     const hit=layer&&this.ready&&!layer.pan&&layer.camera.equals(matrix)&&layer.light.equals(light)
+    const restored=layer&&this.ready&&!layer.pan&&!hit&&!pan&&parallel(layer.camera,matrix)&&revisit(layer,matrix,light)
     let dx=0,dy=0,sx=0,sy=0
     if(pan){
       const cameraDelta=delta(matrix,layer.camera),lampDelta=delta(light,layer.light)
@@ -168,25 +258,29 @@ class TideRaster {
       }
       ctx.stroke()
     }
+    const canCache=hit&&(night===0||night===1)
     const frame=ctx.getImageData(0,0,w,h),rgb=frame.data
-    const draw=o=>{
-      normal.getNormalMatrix(o.matrixWorld)
-      raster(o.geometry,transform.multiplyMatrices(matrix,o.matrixWorld),normal,o.material,depth,w,h,rgb)
-      if(o.castShadow)raster(o.geometry,transform.multiplyMatrices(light,o.matrixWorld),normal,o.material,this.shadows,N,N,null)
+    const draw=(o,visible=true,casts=true)=>{
+      if(visible){
+        normal.getNormalMatrix(o.matrixWorld)
+        raster(o.geometry,transform.multiplyMatrices(matrix,o.matrixWorld),normal,o.material,depth,w,h,rgb)
+      }
+      if(casts&&o.castShadow)raster(o.geometry,transform.multiplyMatrices(light,o.matrixWorld),normal,o.material,this.shadows,N,N,null)
     }
     // Restore base colors only where the fixed pass wrote depth, never the
     // old background. Dynamic geometry competes at the original depth in
     // both projections, so moving shadows affect fixed receivers and vice versa.
     const words=layer&&new Uint32Array(rgb.buffer,rgb.byteOffset,depth.length)
-    if(hit){
+    if(hit||restored){
       depth.set(layer.depth);this.shadows.set(layer.shadow)
-      for(let i=0;i<depth.length;i++)if(depth[i]!==2)words[i]=layer.color[i]
+      if(!canCache)for(let i=0;i<depth.length;i++)if(depth[i]!==2)words[i]=layer.color[i]
       scene.traverseVisible(o=>{
         if(o.isMesh&&o!==sea&&!fixed.has(o)&&frustum.intersectsObject(o))draw(o)
       })
     }else{
       depth.fill(2);this.shadows.fill(2)
       const moving=[]
+      if(layer)layer.weight=0
       if(pan){
         for(let y=max(0,dy),end=min(h,h+dy);y<end;y++){
           const first=y*w+max(0,dx),last=y*w+min(w,w+dx)
@@ -208,12 +302,14 @@ class TideRaster {
       scene.traverseVisible(o=>{
         if(!o.isMesh||o===sea||!frustum.intersectsObject(o))return
         if(layer&&!fixed.has(o))moving.push(o)
-        else if(!pan)draw(o)
+        else if(!pan){
+          if(layer)layer.weight+=o.geometry.attributes.position.count
+          draw(o)
+        }
         else{
           sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld)
-          if(onScreen(sphere)||!this.previousFrustum.intersectsSphere(sphere))draw(o)
-          else if(o.castShadow&&onLamp(sphere))
-            raster(o.geometry,transform.multiplyMatrices(light,o.matrixWorld),normal,o.material,this.shadows,N,N,null)
+          const enters=!this.previousFrustum.intersectsSphere(sphere)
+          draw(o,enters||onScreen(sphere),enters||onLamp(sphere))
         }
       })
       if(layer){
@@ -225,39 +321,19 @@ class TideRaster {
       }
     }
     this.previousFrustum=frustum
-    const m=light.multiply(inverse).elements
-    const a=inverse.elements
-    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
-      const z=depth[i]
-      if(z===2)continue
-      // Restore opacity before presenting. Basic materials (pressure bands,
-      // lamps, reticles) keep their own colour under shadows and at night.
-      if(rgb[i*4+3]===254){rgb[i*4+3]=255;continue}
-      const u=Math.round(m[0]*x+m[4]*y+m[8]*z+m[12]),v=Math.round(m[1]*x+m[5]*y+m[9]*z+m[13])
-      if(u<0||v<0||u>=N||v>=N)continue
-      const d=m[2]*x+m[6]*y+m[10]*z+m[14]
-      const height=a[1]*x+a[5]*y+a[9]*z+a[13],underwater=height<-.42
-      const j=i*4
-      if(underwater){rgb[j]*=.45;rgb[j+1]=rgb[j+1]*.5+65;rgb[j+2]=rgb[j+2]*.5+87}
-      else if(d>this.shadows[v*N+u]+.0011){rgb[j]*=.72;rgb[j+1]*=.75;rgb[j+2]*=.8}
-      if(night>.001&&lights){
-        const wx=a[0]*x+a[4]*y+a[8]*z+a[12]+.409,wz=a[2]*x+a[6]*y+a[10]*z+a[14]+.407
-        const u=Math.floor(wx),v=Math.floor(wz),dy2=(height-.645)**2
-        let amber=0,cyan=0
-        for(let l=v;l<=v+1;l++)for(let k=u;k<=u+1;k++){
-          if(k<0||l<0||k>=128||l>=128)continue
-          const offset=(k+128*l)*4
-          if(!lights[offset]&&!lights[offset+1])continue
-          const sq=(wx-k)**2+(wz-l)**2+dy2,falloff=max(0,1-.68*sq)
-          const glow=falloff*falloff/(.48+sq)
-          if(lights[offset])amber+=glow
-          else cyan+=glow
-        }
-        rgb[j]=rgb[j]*(1-.58*night)+night*(amber*105+cyan*9)
-        rgb[j+1]=rgb[j+1]*(1-.39*night)+night*(amber*59+cyan*88)
-        rgb[j+2]=rgb[j+2]*(1-.18*night)+night*(amber*13+cyan*103)
-      }
-    }
+    // Keep a single screen-space lighting cache only while stationary.
+    // Dawn, dusk and motion use the direct shader.
+    if(canCache){
+      reserve(layer)
+      if(layer.back)layer.back.weight=0
+      if(layer.night!==night||night&&!sameLights(layer.lights,lights))layer.receiver.fill(0)
+      layer.night=night
+      if(night&&lights){
+        if(layer.lights?.length===lights.length)layer.lights.set(lights)
+        else layer.lights=new Uint8Array(lights)
+      }else layer.lights=null
+    }else if(layer)layer.night=null
+    shade(this,light.multiply(inverse).elements,inverse.elements,night,lights,rgb,words,canCache?layer:null)
     ctx.putImageData(frame,0,0)
   }
 }

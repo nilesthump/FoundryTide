@@ -1,0 +1,14 @@
+#drillList{display:grid;gap:7px}
+#drillList button{background:linear-gradient(120deg,#25556a,#1a3c50);border:1px solid #b1e6f124;justify-content:flex-start;gap:11px;text-align:left;padding:10px 14px;white-space:normal;min-height:58px}
+#drillList button:hover{border-color:var(--teal)}
+#drillList b,#drillNote b{color:var(--hi);letter-spacing:.03em}
+#drillList b{margin-left:auto;white-space:nowrap}
+#drillList small{margin:2px 0 0;font-weight:500}
+#drillNote{background:#0e2535;border-left:3px solid var(--teal);margin:12px 0 0;padding:13px 16px;border-radius:3px 11px 11px 3px}
+#drillNote p{margin:6px 0}
+#task.training{border-color:var(--hi)}
+#task.training .track{display:none}
+#task.training #number{white-space:nowrap}
+#task.training #badge{display:block}
+#task.training #suggest{background:#125660;color:#83f4e1;justify-content:center}
+@media(max-width:400px){#drillList button{padding:7px;gap:7px}#drillList b{font-size:12px}}
