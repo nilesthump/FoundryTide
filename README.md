@@ -80,7 +80,9 @@
 
 ## 持续开发
 
-[同类调研](docs/research.md) · [ADR](docs/adr.md) · [UML 与架构](docs/architecture.md) · [需求和任务](docs/spec-tasks.md) · [模拟规则](docs/simulation.md) · [美术音效](docs/art.md) · [客户端构建](docs/native.md) · [回归测试](docs/testing.md) · [v2.0 历史验收](docs/acceptance-v2.md) · [后续计划](docs/roadmap.md)
+[技术栈与模块图](docs/architecture.md)涵盖 JavaScript 固定步长模拟、Three.js 和软渲染、Go 启动器、Java WebView 宿主、存档与工具链。
+
+[同类调研](docs/research.md) · [ADR](docs/adr.md) · [需求和任务](docs/spec-tasks.md) · [模拟规则](docs/simulation.md) · [美术音效](docs/art.md) · [客户端构建](docs/native.md) · [回归测试](docs/testing.md) · [v2.0 历史验收](docs/acceptance-v2.md) · [后续计划](docs/roadmap.md)
 
 新增配方、地区、技术、工程和订单从 [内容目录](web/catalog.js) 开始。生产逻辑在 [仿真模块](web/sim.js)，建造事务、三维场景和界面分别维护。沙盒由测试程序执行实际生产与交付生成，进入游戏后继续正常模拟。
 
