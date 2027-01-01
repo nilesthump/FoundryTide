@@ -63,3 +63,7 @@ python3 -u -B tests/android-smoke.py
 ## 覆盖安装期间的进程退出
 
 首次运行 [52979011583](https://github.com/nilesthump/FoundryTide/actions/runs/52979011583) 使用 2 GiB 模拟器。两版分别通过安装、返回和冷恢复。安装覆盖版时包管理器已报告 2.3.0，启动后应用进程消失，同时有多个系统服务重启，未收到 UPGRADED_OK。原有日志无法确定退出原因。增设退出记录、低内存事件、崩溃日志和进程检查，将 AVD 内存配置为 4 GiB 后重测相同操作。中途异常退出直接失败。4 GiB 的结果不能外推到小内存设备。
+
+在 v2.4 的[首次覆盖检查](https://github.com/nilesthump/FoundryTide/actions/runs/53089742130)中，4 GiB AVD 上的新旧版均通过独立启动、系统返回和冷恢复。覆盖安装后，系统的 ApplicationExitInfo 对游戏主进程记录了 `reason=12 (DEPENDENCY DIED)`，并指定了 `com.google.android.gms/.fonts.provider.FontsProvider`。这次未能读取升级后的快照。记录无法确定该服务退出的根因，也无法据此推断 v2.3 首次运行的退出原因。
+
+在一次性模拟器启动后启用飞行模式，关闭模拟器 Wi-Fi 和蜂窝数据，再安装两个版本并运行完整的离线流程。ADB 通过本地模拟器通道工作。发行包无需网络权限。保留原来所有进程退出、存档、订单、旋转与试车检查，测试中途退出仍判失败。

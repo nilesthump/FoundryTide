@@ -180,6 +180,14 @@ def wait_boot(device):
         if device.poll() is not None:
             raise RuntimeError("Emulator exited before boot")
         if adb("shell", "getprop", "sys.boot_completed", output=True, timeout=10).strip() == "1":
+            # This AVD belongs to this job. Exercise the whole install/upgrade
+            # offline, without background network provisioning during startup.
+            adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+            adb("shell", "svc", "wifi", "disable")
+            adb("shell", "svc", "data", "disable")
+            assert adb("shell", "settings", "get", "global", "airplane_mode_on",
+                       output=True).strip() == "1"
+            print("AVD offline: airplane mode on, Wi-Fi and mobile data disabled", flush=True)
             adb("shell", "wm", "dismiss-keyguard")
             adb("shell", "wm", "size", "720x1280")
             adb("shell", "wm", "density", "320")
