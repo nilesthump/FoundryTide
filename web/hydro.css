@@ -1,0 +1,138 @@
+/* Water is a separate resource network. Its colors are consistent with the
+   factory's cyan couplings, amber outputs and red unserved inlets. */
+#manage #hydro{background:#164c68;color:#a0e7ff}
+#manage #hydro svg{color:inherit}
+#manage #hydro.running{background:#1c6880;color:#fff}
+#manage #hydro.due{background:var(--hi);color:var(--ink)}
+#manage #slot{grid-column:1/-1}
+#inspector #viewWater{background:#18516a;color:#aeedff}
+#inspector #viewWater.dry{color:#ffb597}
+#veil.waterRoom article{width:min(850px,96vw);padding-top:10px}
+#veil.waterRoom article>.row{top:-10px}
+#waterDesk{--ice:#85ebfa;--danger:#ffad95;font-size:14px}
+#waterDesk small{margin:0;font-weight:500}
+#waterDesk p{font-size:13px;line-height:1.65;margin:9px 0}
+#waterDesk button{padding:7px 11px;background:#224e65;font-size:13px;min-height:37px}
+#waterDesk button.primary{background:var(--hi);color:#262e32}
+#waterDesk button:hover{filter:brightness(1.16)}
+#waterDesk .dry{color:var(--danger)}
+.waterStats,.waterPanes,.waterGoal,.waterGrid,.waterVictory,.waterIntro{display:grid}
+.waterStats{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 2px;background:linear-gradient(118deg,#174961,#115369 38%,#154e60 70%,#17515b);border:1px solid #4294a7aa;border-radius:12px}
+.waterStats>div,.waterNav,.waterActions,.waterProject,.waterProjectBtns,.waterTrialHeader,.waterBrowse,.waterIntro div,.waterFlow,.waterActions{display:flex;align-items:center;gap:7px}
+.waterStats>div{justify-content:center;line-height:1.28;gap:13px}
+.waterStats>div+div{border-left:1px solid #71b3c359}
+#waterDesk .waterStats img{width:46px;height:46px;filter:drop-shadow(0 4px 3px #0b273c80)}
+#waterDesk .waterStats small{color:#bcdae3}
+.waterStats strong{font-size:21px}
+.waterPanes{grid-template-columns:minmax(0,1.43fr) minmax(0,1fr);gap:12px;margin:12px 0}
+.waterMap,.waterTrial{padding:13px 14px;border-radius:12px;border:1px solid #356278;background:#15394c;min-width:0}
+.waterTrial{display:flex;flex-direction:column;background:linear-gradient(150deg,#1b4756,#14374a)}
+.waterNav,.waterTrialHeader,.waterProject{justify-content:space-between}
+.waterNav{font-size:13px}
+#waterNet{appearance:auto;color:var(--ice);font:inherit;font-weight:650;border:0;background:#0d2f40;height:33px;padding:1px 4px;border-radius:7px;min-width:0}
+.waterFlow{flex:none;color:#a6c7d4;font-size:12px;gap:9px}
+.waterFlow b{font-size:15px;color:var(--ice)}
+.waterGrid{position:relative;margin:9px 0;gap:0;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(4,1fr);overflow:hidden;height:clamp(165px,25vh,221px);background:radial-gradient(ellipse at 50% 57%,#155267,transparent 81%),#082e43;border:1px solid #43788f;border-radius:10px}
+.waterGrid::before{content:'';position:absolute;inset:0;background-image:linear-gradient(to right,#76b1c926 1px,transparent 1px),linear-gradient(to bottom,#76b1c926 1px,transparent 1px);background-size:calc(100% / var(--cols)) 25%;pointer-events:none}
+.waterGrid>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.waterGrid path{stroke:currentColor;stroke-width:6;stroke-linecap:butt}
+.waterGrid path.wet{color:#68e7f0}
+#waterDesk button.waterUnit{place-self:center;position:relative;width:100%;height:100%;min-height:0;padding:0;border-radius:6px;background:none}
+#waterDesk button.waterUnit:hover{background:#55b9d538}
+.waterUnit::before{content:'';position:absolute;inset:12%;border-radius:32%;background:#103143;border:1px solid #498599}
+.waterUnit.dry::before{border-color:var(--danger);background:#633f39}
+.waterUnit.focal::before{outline:2px solid var(--hi);outline-offset:1px}
+#waterDesk .waterUnit img{position:absolute;width:76%;height:76%;inset:12%;filter:drop-shadow(0 2px 2px #0007)}
+.waterUnit i,.waterUnit b{display:grid;position:absolute;place-content:center;min-width:15px;height:15px;border-radius:5px;background:#0c2434;font-size:11px;font-style:normal;font-weight:800}
+.waterUnit b{bottom:2px;right:3px;color:var(--ice);border:1px solid #5c8f9f77}
+.waterUnit.dry b{color:var(--danger)}
+.waterUnit i{background:var(--hi);color:var(--ink);font-size:13px}
+.waterUnit .out0{right:0}.waterUnit .out1{bottom:0}.waterUnit .out2{left:0}.waterUnit .out3{top:0}
+#waterDesk #waterInspect{background:#0e3246;padding:5px 9px;gap:8px;text-align:left}
+#waterDesk #waterInspect img{width:32px;height:32px}
+#waterDesk #waterInspect small{color:var(--ice)}
+#waterDesk .waterBrowse button{width:40px;font-size:21px;padding:3px 5px}
+#waterNote{color:var(--teal);font-size:12px;margin-top:7px}
+#waterDesk #waterNote button{font-size:12px;min-height:26px;padding:0 6px;background:#784339}
+.waterTrialHeader strong,.waterIntro strong,.waterVictory strong{font-size:18px}
+#waterClock{color:var(--hi);font-weight:750}
+#waterPhase{color:var(--teal)}
+.waterTrial>.waterNav{margin-top:7px;color:#ffd48c}
+#waterDesk .waterTrial p{min-height:43px}
+.waterGoal{grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:center;padding:9px 0;border-top:1px solid #6c9daf3b}
+.waterGoal .track{margin-top:5px;background:#092b3c}
+.waterGoal:last-of-type .track div,#trialBurnBar{background:#f2a15e}
+.waterActions{margin-top:auto;padding-top:8px}
+.waterActions button:first-child{flex:1}
+#waterDesk .waterActions button{min-height:40px}
+#waterDesk #waterPrediction{margin-top:8px;line-height:1.45;color:#c2d9e2}
+.waterIntro,.waterVictory{justify-items:center;align-content:center;height:100%;text-align:center;padding:10px}
+#waterDesk .waterIntro img{width:min(12vw,58px);height:58px}
+.waterIntro strong{margin:10px auto 2px}
+#waterDesk .waterVictory img{width:85px;height:85px}
+.waterVictory{gap:10px;color:var(--teal)}
+.waterVictory span{color:#cee6e9}
+.waterProject{border-top:1px solid #ffffff30;padding-top:9px}
+#waterDesk #waterLocate{padding:3px 4px;background:none;gap:9px;text-align:left;color:var(--ice)}
+#waterDesk #waterLocate img{width:38px;height:38px}
+.waterProjectBtns{flex-wrap:wrap;justify-content:flex-end}
+#waterDesk details{margin-top:7px;color:#bad5df;font-size:13px}
+#waterDesk summary{cursor:pointer;padding:5px 2px}
+body:has(#veil.waterRoom:not([hidden])) #message{top:auto;bottom:4px;padding:3px 11px;font-size:12px}
+@media(max-height:680px) and (orientation:landscape){
+ #manage #fleet,#manage #slot,#manage #hydro{width:30%;font-size:11px;padding:0}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #families button{padding:4px 8px}
+ #veil.waterRoom article{max-height:96vh}
+ #waterDesk .waterStats img{width:31px;height:31px}
+ .waterStats strong{font-size:16px}
+ .waterStats{padding:5px 0}
+ .waterGrid{height:148px}
+}
+@media(max-width:780px){
+ .waterPanes{gap:8px}
+ .waterMap,.waterTrial{padding:10px}
+ .waterFlow{gap:5px;font-size:11px}
+ .waterFlow b{font-size:13px}
+ .waterProjectBtns{gap:4px}
+ #waterDesk .waterProject button{padding:5px 7px;font-size:12px}
+ .waterNav{font-size:12px}
+}
+@media(max-width:650px){
+ .waterPanes{grid-template-columns:minmax(0,1fr);margin:8px 0}
+ #waterDesk .waterStats img{width:clamp(25px,8vw,38px);height:34px}
+ .waterStats>div{gap:3px}
+ #waterDesk .waterStats small{font-size:10px}
+ .waterStats strong{font-size:16px}
+ .waterStats{padding:7px 0}
+ .waterProject{flex-wrap:wrap}
+ .waterProjectBtns{width:100%}
+ .waterProjectBtns>*{flex:1}
+ #waterDesk .waterTrial p{min-height:auto}
+ .waterGoal{padding:6px 0}
+ .waterGrid{height:168px}
+ #waterDesk .waterProject button{padding:5px 4px}
+ .waterTrialHeader strong{font-size:16px}
+}
+@media(max-width:560px) and (orientation:portrait){
+ #families button{padding:5px clamp(9px,3.1vw,14px)}
+ #manage button{font-size:11px}
+ #manage #slot{line-height:1.15}
+ #manage #hydro{border-radius:8px}
+}
+@media(max-width:365px){
+ .waterMap,.waterTrial{padding:8px}
+ .waterGrid{height:154px}
+ .waterFlow span{white-space:nowrap}
+ #waterDesk .waterStats img{display:none}
+ #waterDesk .waterTrial p,#waterDesk .waterFlow{font-size:12px}
+ .waterFlow b{font-size:12px}
+ #waterNet{max-width:110px}
+ #waterDesk .waterProject button{font-size:11px}
+}
+#waterDesk #waterGuild{color:#9df9e4;background:#164455;margin-top:8px;width:100%}
+#waterDesk #waterGuild img{width:26px;height:26px}
+@media(max-width:560px) and (orientation:portrait){
+  body:has(#viewWater):has(#veil[hidden]):has(#inspector:not([hidden])) #message{top:5px;bottom:auto;font-size:12px;padding:4px 10px}
+}

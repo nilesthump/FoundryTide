@@ -39,18 +39,26 @@ function layout(plan,pos,turn=0){
 // instead of allocating a graph of up to 16,384 node objects for each tap.
 const queue=new Uint16Array(N*N), incoming=new Int8Array(N*N)
 const offset=D.map(([dx,dz])=>dx+dz*N)
-function connect(s,start,end,dir=0){
+function connect(s,start,end,dir=0,kind="belt"){
   if(!point(start)||!point(end)||!valid(start.x,start.z)||!valid(end.x,end.z)||!facing(dir))return []
   const from=F.get(s,start.x,start.z),to=F.get(s,end.x,end.z)
-  if(from&&(from===to||['hub','power','sender'].includes(from.type)))return []
-  if(to?['miner','receiver','power'].includes(to.type):F.resource(end.x,end.z))return []
+  const pipe=kind==='pipe'
+  if((!pipe&&kind!=='belt')||(from&&from===to))return []
+  if(pipe){
+    if((from&&!F.water(s,from))||(to&&!F.water(s,to))||!F.unlocked(s,'pipe'))return []
+  }else{
+    if(from&&['hub','power','sender','pump','pipe','steam'].includes(from.type))return []
+    if(to&&['miner','receiver','power','pump','pipe','crystal'].includes(to.type))return []
+  }
+  if(!to&&F.resource(end.x,end.z))return []
   const dest=key(end.x,end.z)
   // d is the direction of travel into the destination. An empty end cell
   // becomes a belt with the requested facing and cannot accept from its front.
   function accepts(d){
+    if(pipe)return to?.type!=='crystal'||(d+2)%4!==to.dir
     if(!to)return (d+2)%4!==dir
     if(to.type==='splitter')return d===to.dir
-    return to.type==='sender'||to.type==='hub'||(d+2)%4!==to.dir
+    return to.type==='sender'||to.type==='hub'||to.type==='steam'||(d+2)%4!==to.dir
   }
   let length=0
   incoming.fill(-1)
@@ -67,7 +75,8 @@ function connect(s,start,end,dir=0){
   if(!from)enqueue(start.x,start.z,undefined,true)
   else{
     // Directly adjacent machines require no new construction.
-    const dirs=from.type==='splitter'?[from.dir,(from.dir+1)%4,(from.dir+3)%4]:[from.dir]
+    const dirs=pipe?[0,1,2,3].filter(d=>from.type!=='crystal'||d!==from.dir):
+      from.type==='splitter'?[from.dir,(from.dir+1)%4,(from.dir+3)%4]:[from.dir]
     for(const d of dirs)enqueue(start.x+D[d][0],start.z+D[d][1],d,true)
   }
   for(let i=0;i<length;i++){
@@ -76,7 +85,7 @@ function connect(s,start,end,dir=0){
       const tiles=[]
       let cur=k,facing=dir
       while(true){
-        if(cur!==dest||!to)tiles.push({x:cur%N,z:Math.floor(cur/N),type:'belt',dir:facing})
+        if(cur!==dest||!to)tiles.push({x:cur%N,z:Math.floor(cur/N),type:kind,dir:pipe?0:facing})
         if(incoming[cur]===4)break
         facing=incoming[cur]
         cur-=offset[facing]

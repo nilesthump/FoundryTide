@@ -2,6 +2,7 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const paths={
+ drop:'M12 2Q4 11 4 14a8 8 0 0 0 16 0Q20 11 12 2ZM8 14q0 4 4 4',
  fleet:'M2 20q2 2 5 0t5 0q3 2 5 0t5 0M3 11l9-3 9 3-3 6H6ZM7 9V5h10v4M12 2v3m0 3v9',
  trade:'M3 9h18L12 3 3 9ZM4 21h16M6 18v-6m4 6v-6m4 6v-6m4 6v-6',day:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 0-10 0 5 5 0 0 0 10 0',
  night:'M20.5 13A9 9 0 1 1 11 3.5a7.5 7.5 0 0 0 9.5 9.5Z',auto:'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
@@ -20,7 +21,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const img=key=>'<img src="icons/'+key+'.png" alt="">'
 const fmt=n=>n.toLocaleString('zh-CN')
 const mainKey='foundrytide.v1',pref=mainKey+'.muted',activeKey='foundrytide.active'
-let id,vault,ops,exchange,fleet,mentor,sandbox=false,group=0
+let id,vault,ops,exchange,fleet,mentor,waterDesk,sandbox=false,group=0
 const prefs={light:'auto',eco:false,guide:true,ambience:24,sfx:75}
 const settings='foundrytide.display.2'
 try{
@@ -38,8 +39,10 @@ const families=[
  ['基础',['belt','miner','furnace','press','coil','assembler','splitter','hub','power']],
  ['材料',['miner','smelter','kiln','refinery','etcher','solar']],
  ['精工',['motor','battery','lab','turbine','shipyard','compass']],
- ['物流',['belt','splitter','hub','sender','receiver','power']]
+ ['物流',['belt','splitter','hub','sender','receiver','power']],
+ ['水务',['pump','pipe','steam','crystal','miner','belt','hub','power']]
 ]
+const canRotate=type=>!['hub','power','sender','pump','pipe','steam'].includes(type)
 let types=families[0][1]
 const itemKey=k=>k==='motor'?'item-motor':k
 function selectSlot(isSandbox){
@@ -222,6 +225,7 @@ function update(){
   if(sel)inspect()
   exchange?.refresh()
   fleet?.refresh()
+  waterDesk?.refresh()
   const l=lessons[state.stage]
   $('coach').hidden=!l||!prefs.guide||!!sel||tool!=='select'||!!ops?.batch
   if(!$('coach').hidden){
@@ -263,15 +267,15 @@ function mode(key,keep=false){
   if(info.hidden)return
   const spec=FT.types[key]
   let content=key==='remove'?'<b>选择要拆除的设备</b><span>全额退款，清空机内物料</span>':'<b>'+spec.name+' · '+spec.cost+'</b><span>'+spec.desc+'</span>'
-  if(spec&&key!=='power'&&key!=='hub'&&key!=='sender')content+='<button id="rotate">'+icon('turn')+arrow(dir)+' '+dirText[dir]+'</button>'
+  if(spec&&canRotate(key))content+='<button id="rotate">'+icon('turn')+arrow(dir)+' '+dirText[dir]+'</button>'
   info.innerHTML=content+'<button id="cancel" aria-label="取消建造">'+icon('close')+'</button>'
   if($('rotate'))$('rotate').onclick=rotate
   $('cancel').onclick=()=>mode('select')
 }
 function rotate(){
   if(ops.batch){ops.rotate();return}
-  if(sel){edit(FT.rotate(state,sel.x,sel.z),'place',true);return}
-  if(FT.types[tool]){dir=(dir+1)%4;mode(tool)}
+  if(sel){if(canRotate(FT.get(state,sel.x,sel.z)?.type))edit(FT.rotate(state,sel.x,sel.z),'place',true);return}
+  if(FT.types[tool]&&canRotate(tool)){dir=(dir+1)%4;mode(tool)}
 }
 function edit(result,action,keep=false){
   if(!result.ok){cue('bad');toast(result.message);return}
@@ -289,16 +293,18 @@ function choose(x,z){
 function inspect(reset=false){
   const m=FT.get(state,sel.x,sel.z)
   if(!m){mode('select');return}
-  const el=$('inspector'),spec=FT.types[m.type],cost=FT.upgradeCost(m),canTurn=!['hub','power','sender'].includes(m.type)
+  const el=$('inspector'),spec=FT.types[m.type],cost=FT.upgradeCost(m),canTurn=canRotate(m.type),water=FT.water(state,m)
   if(reset||el.hidden) {
     el.hidden=false
     el.innerHTML='<div class="row">'+img(m.type)+'<h2>'+spec.name+'</h2><small id="level"></small><button class="dismiss" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<p>'+spec.desc+'</p><div class="row"><b id="status"></b><small id="detail"></small></div><div class="track"><div id="work"></div></div><div id="buffer"></div>'+
       '<div class="row">'+(canTurn?'<button class="action" id="spin">'+icon('turn')+'转向</button>':'')+'<button class="action primary" id="upgrade"></button></div>'+
       (['sender','receiver'].includes(m.type)?'<button class="action" id="channel"></button>':'')+
-      '<div class="row"><button class="action" id="trace">追踪供料</button><button class="action danger" id="scrap"></button></div>'
+      (water?'<button class="action" id="viewWater"></button>':'')+
+      '<div class="row">'+(['pipe','pump'].includes(m.type)?'':'<button class="action" id="trace">'+(m.type==='steam'?'追踪供油':m.type==='crystal'?'追踪出货':'追踪供料')+'</button>')+'<button class="action danger" id="scrap"></button></div>'
     el.querySelector('.dismiss').onclick=()=>mode('select')
-    $('trace').onclick=()=>ops.trace(FT.get(state,sel.x,sel.z))
+    if($('trace'))$('trace').onclick=()=>ops.trace(FT.get(state,sel.x,sel.z),m.type==='crystal'?'down':'up')
+    if($('viewWater'))$('viewWater').onclick=()=>waterDesk.open(sel)
     if($('channel'))$('channel').onclick=()=>ops.channels(FT.get(state,sel.x,sel.z))
     if($('spin'))$('spin').onclick=rotate
     $('upgrade').onclick=()=>edit(FT.upgrade(state,m.x,m.z),'upgrade',true)
@@ -310,7 +316,11 @@ function inspect(reset=false){
   $('work').style.width=(100*FT.progress(state,m))+'%'
   const buf=Object.keys(spec.recipe).map(k=>FT.items[k].name+' '+m.buffer[k]+'/'+spec.recipe[k])
   const ports=FT.ports(state,m)
-  text('buffer',m.type==='miner'?'开采 · '+FT.items[FT.output(m)].name:m.item?'当前物料 · '+FT.items[m.item].name:buf.length?buf.join('　'):m.type==='power'?'全厂共享 · 随潮位变化':'已连接 '+ports.inputs.length+' 个入口 · '+ports.outputs.length+' 个出口')
+  if(water){
+    text('viewWater','水网诊断 · 供 '+water.supply+' / 需 '+water.demand+'　›')
+    $('viewWater').classList.toggle('dry',!water.online)
+  }
+  text('buffer',m.type==='miner'?'开采 · '+FT.items[FT.output(m)].name:m.item?'当前物料 · '+FT.items[m.item].name:buf.length?buf.join('　'):water?(water.need?'本机需水 '+water.need+' · ':'')+'连接 '+water.ports.length+' 个水口':m.type==='power'?'全厂共享 · 随潮位变化':'已连接 '+ports.inputs.length+' 个入口 · '+ports.outputs.length+' 个出口')
   $('upgrade').hidden=!cost;text('upgrade','升级 · '+cost)
   text('scrap','拆除 +'+FT.refund(m))
 }
@@ -323,7 +333,7 @@ function tap(x,z){
     choose(x,z);return
   }
   if(m){choose(x,z);return}
-  edit(FT.place(state,x,z,tool,dir),'place')
+  edit(FT.place(state,x,z,tool,canRotate(tool)?dir:0),'place')
 }
 function locate(h){
   mode('select')
@@ -356,13 +366,13 @@ function claim(){
   toast(res.message)
 }
 function dialog(title,html){
-  $('veil').classList.remove('wide','trading','admiralty','controlRoom');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
+  $('veil').classList.remove('wide','trading','admiralty','controlRoom','waterRoom');$('veil').hidden=false;text('heading',title);$('content').innerHTML=html
   $('content').parentElement.scrollTop=0
 }
 function close(){$('veil').hidden=true}
 function statsHTML(){
   const p=FT.power(state)
-  return '<h3>'+p.tide+' · '+p.seconds+' 秒后换潮</h3><p>负荷 '+p.used+' kW，当前供电 '+p.capacity+' kW。全厂以额定产能的 '+Math.floor(100*p.ratio)+'% 运行。低潮供电 '+p.min+' kW，满潮 '+p.max+' kW。</p>'+(p.ratio<1?'<p>增建或升级风机，或拆除闲置耗电设备，即可提高产能。</p>':'')+'<h3>累计出货</h3>'+
+  return '<h3>'+p.tide+' · '+p.seconds+' 秒后换潮</h3><p>负荷 '+p.used+' kW，当前供电 '+p.capacity+' kW，其中燃油发电 '+p.thermal+' kW。全厂以额定产能的 '+Math.floor(100*p.ratio)+'% 运行。按当前燃油供给，低潮与满潮供电范围 '+p.min+'–'+p.max+' kW。</p>'+(p.ratio<1?'<p>增建风机、接通燃油电站的水和原油，或拆除闲置耗电设备，即可提高产能。</p>':'')+'<h3>累计出货</h3>'+
     Object.entries(FT.items).map(([k,v])=>'<div class="row">'+img(itemKey(k))+'<span>'+v.name+' · 单价 '+v.value+'</span><b>'+fmt(state.totals[k])+' 件</b></div>').join('')
 }
 // Session counters are derived from shipments, so an import cannot fabricate a rate.
@@ -379,6 +389,10 @@ function stats(){
   const signals=new Map()
   for(const m of state.machines){
     const label=FT.status(state,m)
+    if((m.type==='steam'||m.type==='crystal')&&!FT.water(state,m).online){
+      if(!signals.has('水量不足'))signals.set('水量不足',[])
+      signals.get('水量不足').push(m);continue
+    }
     if(!['等待接入','尚未设置频道','等待对岸配对','对岸满载','出口未连接','下游配方不匹配','下游堵塞','缺电停机'].includes(label))continue
     if(!signals.has(label))signals.set(label,[])
     signals.get(label).push(m)
@@ -386,7 +400,7 @@ function stats(){
   const issues=[...signals].map(([label,list])=>'<h3>'+label+' · '+list.length+' 台</h3><div class="tags">'+list.slice(0,20).map(m=>'<button class="mini" data-fault="'+m.x+','+m.z+'">'+FT.types[m.type].name+' '+m.x+', '+m.z+' ↗</button>').join('')+'</div>').join('')
   const goods=Object.entries(FT.items).map(([k,v])=>'<div>'+img(itemKey(k))+' '+v.name+' × '+fmt(state.totals[k]-base.totals[k])+'</div>').join('')
   dialog('全厂生产报告','<div class="pair"><button class="action" id="reportRefresh">刷新报告</button><button class="action primary" id="reportMap">打开航图</button></div>'+
-     '<h3>当前异常 · 点击坐标检修</h3>'+(state.paused?'暂停期间不检测':issues||'未发现堵塞、未连接或缺电')+
+     '<h3>当前异常 · 点击坐标检修</h3>'+(state.paused?'暂停期间不检测':issues||'未发现堵塞、未连接、缺水或缺电')+
      '<h3>本次运行最近 '+seconds+' 秒的出货量</h3><div class="bill">'+goods+'</div><small>按模拟时间采样，最多显示最近 60 秒。每类异常最多列出 20 台设备。</small>'+statsHTML())
   $('veil').classList.add('wide')
   $('reportRefresh').onclick=stats;$('reportMap').onclick=ops.atlas
@@ -405,7 +419,7 @@ function orderPage(){
   $('next').onclick=()=>{close();if(o.ready)claim();else if(o.hint)locate(o.hint);else if(o.project)ops.project(o.project)}
 }
 function help(){
-  dialog('操作与配方','<p>主线从第一单开始，工业沙盒载入已通关的群岛工厂。两者独立保存，图纸共用。船队从港口购回已交付的货物，按启航时的行情锁定回款。初航可用 8 份铁矿。港务商会可签押金委托，成功交货后赚取奖金和声望。点航图可到达各港区，工程提供生产线用料清单和批量施工。按研究条件完成交付以解锁新设备。用同一频道连接发运港与接收港。</p><p>点金色加号补上首条传送带。点订单标题可看改造顺序。建议路线以外的交付同样有效。</p><p>选择底栏设备后点地面建造，可连续放置。只有采矿机必须落在矿脉上，海面会自动铺设平台。点设备查看缺料、追踪供料、转向、升级或拆除。拆除全额退款，机内物料随之清空。</p><p>拖动平移，滚轮或双指缩放。F 调度船队，B 打开港务商会，L 切换照明，R 旋转设备，Q 转镜头，空格暂停，Esc 取消。手机底栏可横滑。点击顶部数字查看供电和出货。</p><h3>设备与输送</h3>'+
+  dialog('操作与配方','<p>主线从第一单开始，工业沙盒载入已通关的群岛工厂。两者独立保存，图纸共用。船队从港口购回已交付的货物，按启航时的行情锁定回款。初航可用 8 份铁矿。港务商会可签押金委托，成功交货后赚取奖金和声望。点航图可到达各港区，工程提供生产线用料清单和批量施工。按研究条件完成交付以解锁新设备。用同一频道连接发运港与接收港。</p><p>点金色加号补上首条传送带。点订单标题可看改造顺序。建议路线以外的交付同样有效。</p><p>选择底栏设备后点地面建造，可连续放置。只有采矿机必须落在矿脉上，海面会自动铺设平台。点设备查看缺料、追踪供料、转向、升级或拆除。拆除全额退款，机内物料随之清空。</p><p>拖动平移，滚轮或双指缩放。W 打开水务中心，F 调度船队，B 打开港务商会，L 切换照明，R 旋转设备，Q 转镜头，空格暂停，Esc 取消。手机底栏可横滑。点击顶部数字查看供电和出货。</p><h3>设备与输送</h3>'+
    Object.keys(FT.types).map(k=>'<div class="row">'+img(k)+'<span><b>'+FT.types[k].name+'</b>　'+FT.types[k].desc+'</span></div>').join('')+
    '<p>箭头指向出口，加工设备从其余三面进料。出口相对时无法输送。配方不兼容会堵塞，拆除重铺可清空残留货物。供电不足时增建风机。离线按正常速度生产，最多 8 小时，暂停后离线也停产。</p>')
 }
@@ -427,7 +441,7 @@ function preferences(){
 }
 function menu(){
   dialog('港区管理 · '+(sandbox?'工业沙盒':'主线'),' <p>进度自动保存在本机。换设备前可复制存档文本。离线按 1× 生产，最多结算 8 小时。</p>'+
-    '<button id="save" class="action primary">立即保存</button><button class="action" id="mentorMenu">首航向导</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.3.0　单机版</small>')
+    '<button id="save" class="action primary">立即保存</button><button class="action" id="mentorMenu">首航向导</button><button id="transfer" class="action">导出或导入存档</button><button id="toggle" class="action">'+(silent?'开启声音':'关闭声音')+'</button><button id="prefs" class="action">视听与引导</button><button id="manual" class="action">操作与配方</button><button id="new" class="action danger">重新开局</button><small>潮汐铸造 · Foundry Tide　v2.4.0　单机版</small>')
   $('mentorMenu').onclick=mentor.open
   $('save').onclick=()=>{close();if(save())toast('已保存到本机');else recover()}
   $('toggle').onclick=()=>{$('audio').click();menu()}
@@ -466,10 +480,15 @@ if(!choice){try{choice=localStorage.getItem(activeKey)}catch{}}
 selectSlot(choice==='sandbox')
 try{launch.searchParams.delete('mode');history.replaceState(null,'',launch.href)}catch{}
 load()
-ops=Industry.install({world,dialog,close,notify:toast,mode,save,edit,inspect:choose,
+ops=Industry.install({world,dialog,close,notify:toast,mode,save,edit,inspect:choose,openWater:m=>waterDesk.open(m),
   get state(){return state},get dir(){return dir},
   refresh(){renderBuild();update()},
   commit(next){state=next;world.rebuild(state);save();cue('place');update()}
+})
+waterDesk=HydroUI.install({ops,dialog,close,toast,save,cue,edit,mode,togglePause,inspect:choose,get state(){return state},
+  refresh(){renderBuild();update()},
+  trade(){exchange.desk()},
+  dock(){group=families.findIndex(([_,keys])=>keys.includes('pipe'));renderBuild();mode('select')}
 })
 fleet=Fleet.install({dialog,close,save,update,toast,cue,ops,get state(){return state}})
 mentor=Mentor.install({dialog,close,locate,claim,togglePause,mode,ops,toast,fleet,orderPage,get state(){return state},commit(next){state=next;world.rebuild(state);save();cue('place');update()}})
@@ -558,6 +577,7 @@ document.addEventListener('keydown',e=>{
   if(!primed)unlock()
   if(e.code==='Space'){e.preventDefault();togglePause()}
   if(e.code==='KeyH')mentor.open()
+  if(e.code==='KeyW')waterDesk.open()
   if(e.code==='KeyF')fleet.open()
   if(e.code==='KeyJ')fleet.control()
   if(e.code==='KeyB')exchange.desk()
@@ -582,12 +602,18 @@ function frame(now){
   prevPaint=now
   const dt=Math.max(0,(now-last)/1000);last=now
   const previousRace=state.dispatch.last
+  const trialPending=state.hydro.active&&!state.hydro.active.finish
   const contract=state.commerce.last?.id
   FT.advance(state,dt*speed)
   if(contract!==state.commerce.last?.id){
     const receipt=FT.trade(state).last
     cue(receipt.status==='won'?'claim':'bad')
     save();toast(receipt.message,4500);update()
+  }
+  if(trialPending&&(!state.hydro.active||state.hydro.active.finish)){
+    const won=!!state.hydro.active
+    save();cue(won?'claim':'bad')
+    if(!won||$('veil').hidden||!$('waterDesk'))toast(won?'联合试车已达标 · 前往水务领奖':'试车超时 · 可在水务中心重试',3600)
   }
   if(previousRace!==state.dispatch.last){
     const b=state.dispatch.last

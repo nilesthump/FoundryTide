@@ -49,8 +49,9 @@ class Entrypoint(HTMLParser):
         self.scripts = []
         self.feed(files['index.html'].decode('utf-8'))
         self.close()
-        for dependency, user in (('catalog.js', 'sim.js'), ('commerce.js', 'sim.js'), ('voyages.js', 'sim.js'), ('fleet.js', 'app.js'), ('dispatch.js', 'sim.js'),
-                                 ('control.js','app.js'), ('mentor.js','app.js'),
+        for dependency, user in (('catalog.js', 'sim.js'), ('commerce.js', 'sim.js'), ('voyages.js', 'sim.js'),
+                                 ('dispatch.js', 'sim.js'), ('hydro.js', 'sim.js'), ('fleet.js', 'app.js'),
+                                 ('control.js', 'app.js'), ('mentor.js', 'app.js'), ('hydro-ui.js', 'app.js'),
                                  ('sim.js', 'app.js'), ('world.js', 'app.js')):
             assert dependency in self.scripts and user in self.scripts, f"Missing {dependency} or {user}"
             assert self.scripts.index(dependency) < self.scripts.index(user), f"Load {dependency} before {user}"

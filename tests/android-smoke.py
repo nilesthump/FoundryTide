@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "io.github.nilesthump.foundrytide"
 IMAGE = "system-images;android-34;google_apis;x86_64"
 PORT = 5580
-# Pin the exact v2.2.0 revision. No scripts, hooks or build tools are run from it.
-PREVIOUS = "66715bd84ca20ff1fc89c2df64f4bf53a1d79878"
+# Pin the exact v2.3.0 revision. No scripts, hooks or build tools are run from it.
+PREVIOUS = "3150b46920f77c302e431ea3fc279d4b7a939c83"
 COMPONENT = PACKAGE + "/.MainActivity"
 
 
@@ -33,7 +33,8 @@ def test_host(tree, schema):
     java = path.read_text(encoding="utf-8")
     assert java.count(launch) == 1
     java = java.replace(launch, launch + """
-        probe(getIntent().getBooleanExtra("upgraded", false) ? "upgraded" :
+        probe(getIntent().getBooleanExtra("hydrorestore", false) ? "hydrorestore" :
+              getIntent().getBooleanExtra("upgraded", false) ? "upgraded" :
               getIntent().getBooleanExtra("settled", false) ? "settled" :
               getIntent().getBooleanExtra("restore", false) ? "restore" : "edit", 0);""")
     for marker, detail in [
@@ -100,7 +101,7 @@ def build_host(tree, env, *, previous=False):
     tools.mkdir()
     for name in ("native-build.sh", "native-check.py"):
         shutil.copyfile(ROOT / "tools" / name, tools / name)
-    test_host(tree, 4 if previous else 5)
+    test_host(tree, 5 if previous else 6)
     build_env = dict(env, FOUNDRY_DIST=str(tree/"packages"), FOUNDRY_WEB=str(web))
     run(["bash", tools/"native-build.sh", "android"], env=build_env, timeout=150)
     apk, = (tree/"packages").glob("*.apk")
@@ -120,7 +121,8 @@ def build(work):
              "-noprompt"], env=env)
         previous = build_host(work/"previous", env, previous=True)
         current = build_host(work/"current", env)
-        assert previous.name == "FoundryTide-2.2.0-Android.apk" and previous.name != current.name
+        assert previous.name == "FoundryTide-2.3.0-Android.apk"
+        assert current.name == "FoundryTide-2.4.0-Android.apk"
         return previous, current
     finally:
         key.unlink(missing_ok=True)
@@ -227,8 +229,9 @@ def stop_app():
 def check_version(apk):
     version = apk.name.split("-")[1]
     info = adb("shell", "dumpsys", "package", PACKAGE, output=True)
-    assert "versionName=" + version in info, "Unexpected package after install"
-    print("Installed version", version, flush=True)
+    code = {"2.3.0": 5, "2.4.0": 6}[version]
+    assert "versionName=" + version in info and f"versionCode={code} " in info, "Unexpected package after install"
+    print("Installed version", version, "code", code, flush=True)
 
 
 def check_app(apk):
@@ -270,7 +273,7 @@ def check_upgrade(previous, current):
     stop_app()
     adb("shell", "am", "start", "-W", "-n", COMPONENT, "--ez", "settled", "true")
     assert after == await_probe("SETTLED"), "First voyage receipt changed on restart"
-    print("PASS Android in-place upgrade: v2.2.0, adb install -r, migrated job, voyage, receipt, cold restart", flush=True)
+    print("PASS Android in-place upgrade: v2.3.0, adb install -r, migrated job, voyage, receipt, cold restart", flush=True)
 
 
 def memory_sample(label):
@@ -291,9 +294,14 @@ def check_sandbox():
     start = [int(v) for v in before.split("/")]
     end = [int(v) for v in after.split("/")]
     assert end[0] > start[0] and end[1] > start[1], "Sandbox failed to advance and ship goods"
+    assert end[4] > start[4] and end[5] > start[5] and end[6] > 0, "No salt, fuel consumption or power"
     adb("shell", "wm", "user-rotation", "lock", "0")
     assert after == await_probe("PORTRAIT"), "Rotation changed the paused factory"
-    print("PASS Android large factory: 972 machines, landscape production, portrait restore", flush=True)
+    stop_app()
+    adb("shell", "am", "start", "-W", "-n", COMPONENT, "--ez", "hydrorestore", "true")
+    assert after == await_probe("HYDRORESTORE"), "Cold restart changed the paused water network"
+    print("PASS Android large factory: 986 machines, landscape production, portrait and cold restore, "
+          f"salt +{end[4]-start[4]}, burned +{end[5]-start[5]}, {end[6]} kW", flush=True)
 
 
 def main():

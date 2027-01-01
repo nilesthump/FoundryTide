@@ -70,7 +70,7 @@ test('拒绝无效导入，不覆盖运行中的状态',()=>{
     saved.replace('"recent":[]','"recent":[1]'),saved.replace('"tick":0','"tick":0.01'),
     saved.replace('"work":0','"work":1000000'),saved.replace('"send":0','"send":2'),
     saved.replace('"type":"miner"','"type":"constructor"'),
-    saved.replace('"stage":0','"stage":-1'),saved.replace('"version":5','"version":999')]) {
+    saved.replace('"stage":0','"stage":-1'),saved.replace('"version":6','"version":999')]) {
     assert.throws(()=>F.decode(bad,now),/存档损坏或版本不兼容/)
     assert.equal(saved,F.encode(s,now))
   }

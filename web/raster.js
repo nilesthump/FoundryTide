@@ -13,6 +13,9 @@ function raster(g,transform,normal,mat,depth,W,H,rgba){
   const p=g.attributes.position.array,n=g.attributes.normal.array
   const colors=g.attributes.color?.array, m=transform.elements, a=normal.elements
   const flat=mat.isMeshBasicMaterial
+  // Opaque pass only. The fourth byte doubles as the material flag in
+  // the cached layer, avoiding a separate full-size emissive mask.
+  const alpha=flat?254:255
   const paint=mat.color
   for(let i=0;i<p.length;i+=9){
     const x=p[i],y=p[i+1],z=p[i+2]
@@ -52,7 +55,7 @@ function raster(g,transform,normal,mat,depth,W,H,rgba){
         const depthHere=d0+s*az+t*bz
         if(depthHere>=depth[idx])continue
         depth[idx]=depthHere
-        if(rgba){const j=idx*4;rgba[j]=red;rgba[j+1]=green;rgba[j+2]=blue;rgba[j+3]=255}
+        if(rgba){const j=idx*4;rgba[j]=red;rgba[j+1]=green;rgba[j+2]=blue;rgba[j+3]=alpha}
       }
     }
   }
@@ -227,6 +230,9 @@ class TideRaster {
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
       const z=depth[i]
       if(z===2)continue
+      // Restore opacity before presenting. Basic materials (pressure bands,
+      // lamps, reticles) keep their own colour under shadows and at night.
+      if(rgb[i*4+3]===254){rgb[i*4+3]=255;continue}
       const u=Math.round(m[0]*x+m[4]*y+m[8]*z+m[12]),v=Math.round(m[1]*x+m[5]*y+m[9]*z+m[13])
       if(u<0||v<0||u>=N||v>=N)continue
       const d=m[2]*x+m[6]*y+m[10]*z+m[14]

@@ -96,7 +96,7 @@ function install(game){
       '<p>'+(q.ok?'确认后将一次性支付并铺设设施，原有产线仍可自由编辑。':q.message)+'</p>'+
       '<div class="pair">'+action('seeProject','定位 '+regions[p.region].name)+'<button id="construct" class="action primary" '+(!q.ok||!q.count?'disabled':'')+'>'+(q.ok&&q.count?'建造 · '+value(q.cost):q.ok?'已布设':'条件未满足')+'</button></div>')
     bind('learn',technology);bind('port',i=>go(regions[+i],.65));bind('spot',str=>{const [x,z]=str.split(',').map(Number);go({x,z});inspect(x,z)})
-    const focus=()=>go(regions[p.region],.65)
+    const focus=()=>k==='salt'?go({...p.tiles.find(t=>t.type==='pipe'),name:p.name},1.04):go(regions[p.region],.65)
     on('seeProject',focus)
     on('construct',()=>{const r=F.construct(s,k);if(r.ok)focus();edit(r,'place')})
   }
@@ -137,7 +137,7 @@ function install(game){
     turn=(turn+1)%4;world.clearPlan?.();planBar()
   }
   function planBar(){
-    const str=batch==='copy'?(first?'选择矩形对角点':'选择蓝图起点'):batch==='line'?(first?'选择终点或接收设备':'点起点或上游设备'):'选择放置锚点 · '+turn*90+'°'
+    const str=batch==='pipe'?(first?'选水管终点或水务设施':'选水管起点或水务设施'):batch==='copy'?(first?'选择矩形对角点':'选择蓝图起点'):batch==='line'?(first?'选择终点或接收设备':'点起点或上游设备'):'选择放置锚点 · '+turn*90+'°'
     const bar=$('placeInfo');bar.hidden=false
     bar.innerHTML='<b>'+str+'</b>'+(batch==='paste'?'<button id="flip">旋转</button>':'')+'<button id="cancelPlan">取消</button>'
     on('cancelPlan',()=>mode('select'));on('flip',rotate)
@@ -178,7 +178,8 @@ function install(game){
     const pager=()=>maxPage?'<div class="diag-page"><button class="mini" data-diag-page="-1" '+(page?'':'disabled')+'>上一页</button><b>'+(page+1)+' / '+(maxPage+1)+'</b><button class="mini" data-diag-page="1" '+(page<maxPage?'':'disabled')+'>下一页</button></div>':''
     wide('产线追踪 · '+types[root.type].name,'<div class="diag"><div class="diag-buttons">'+
       '<button class="mini" data-trace-dir="up" aria-pressed="'+up+'">上游供料</button><button class="mini" data-trace-dir="down" aria-pressed="'+(!up)+'">下游去向</button>'+
-      '<button class="mini" id="refreshTrace">刷新快照</button></div>'+
+      '<button class="mini" id="refreshTrace">刷新快照</button>'+
+      (F.water(current(),F.get(current(),root.x,root.z))?'<button class="mini" id="traceWater">水网诊断</button>':'')+'</div>'+
       '<div class="diag-head">'+pic(root.type)+'<div><b>'+regionOf(root).name+'　'+root.x+', '+root.z+' · '+root.status+'</b>'+info(root)+'</div></div>'+
       '<div class="diag-totals"><span>'+nodes.length+' 台设备</span><span>'+report.lanes+' 条航线</span><span>'+report.cycles+' 处环路回接</span><span class="'+(power.ratio<1?'diag-fault':'')+'">'+(power.ratio?'供电 '+Math.floor(power.ratio*100)+'%':'缺电停机')+'</span></div>'+
       (power.ratio<1?'<p>全厂负荷 '+power.used+' kW，当前供电 '+power.capacity+' kW。增建或升级海上风机可恢复产能。</p>':'')+
@@ -201,6 +202,7 @@ function install(game){
     bind('filter-node',id=>trace(root,direction,report.branch,id,0,null,report))
     bind('fullpath',id=>trace(root,direction,report.branch,filter,0,+id,report))
     bind('diag-page',n=>trace(root,direction,report.branch,filter,page+(+n),pathKey,report))
+    on('traceWater',()=>game.openWater(root))
     on('refreshTrace',()=>trace(root,direction,report.branch,filter,page,pathKey))
   }
 
@@ -251,7 +253,7 @@ function install(game){
         ctx.fillStyle='#123543';ctx.fillRect(x+3,z+3,size-6,size-6)
         if(!sprites.has(type))sprites.set(type,[])
         sprites.get(type).push([x,z])
-        if(!['hub','power','sender'].includes(type)){
+        if(!['hub','power','sender','pump','pipe','steam'].includes(type)){
           const exits=type==='splitter'?[m.dir,(m.dir+1)%4,(m.dir+3)%4]:[m.dir]
           for(const d of exits){
             ctx.save();ctx.translate(x+size/2,z+size/2);ctx.rotate(Math.PI*d/2);ctx.scale(size,size)
@@ -333,12 +335,17 @@ function install(game){
   function preview(p){
     if(!batch||$('approvePlan'))return
     if(batch==='paste')world.preview(Plans.layout(clip,p,turn))
-    else if(first&&batch==='line')world.preview(Plans.connect(current(),first,p,game.dir))
+    else if(first&&(batch==='line'||batch==='pipe'))world.preview(pathTo(p))
   }
+  function pathTo(p){return Plans.connect(current(),first,p,game.dir,batch==='pipe'?'pipe':'belt')}
   function tap(x,z){
     if($('approvePlan'))return
     const p={x,z},s=current()
     if(x<0||z<0||x>=F.SIDE||z>=F.SIDE){notify('请选择海域内的格子');return}
+    if(batch==='pipe'){
+      const m=F.get(s,x,z)
+      if(m?!F.water(s,m):F.resource(x,z)){notify('请选择水务设施或无矿的空地');return}
+    }
     if(!first&&batch!=='paste'){first=p;world.preview([p]);planBar();return}
     if(batch==='copy'){
       const plan=Plans.copy(s,first,p)
@@ -348,7 +355,7 @@ function install(game){
       if(!created.ok){notify(created.message);return}
       saved.push(created.plan);store();mode('select');panel();return
     }
-    const tiles=batch==='line'?Plans.connect(s,first,p,game.dir):Plans.layout(clip,p,turn)
+    const tiles=batch==='line'||batch==='pipe'?pathTo(p):Plans.layout(clip,p,turn)
     const q=Plans.quote(s,tiles)
     world.preview(tiles)
     if(!q.ok){notify(q.message);return}
@@ -366,7 +373,7 @@ function install(game){
     bind('facility',id=>{if(F.unlocked(current(),id)){close();mode(id)}else technology(F.required(id)?.id)})
   }
   on('atlas',atlas);on('tech',()=>technology());on('projects',projects);on('blueprints',panel);on('routes',routes);on('book',catalog)
-  return {trace,atlas,technology,project,projects,routes,channels,panel,stop,tap,rotate,preview,go,get batch(){return batch}}
+  return {pipe:()=>selectMode('pipe'),trace,atlas,technology,project,projects,routes,channels,panel,stop,tap,rotate,preview,go,get batch(){return batch}}
 }
 globalThis.Industry={install,regionOf}
 })(FT)

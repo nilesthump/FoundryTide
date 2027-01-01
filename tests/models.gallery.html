@@ -13,8 +13,9 @@
   canvas,small{display:block;margin:auto}
   canvas{max-width:100%;height:auto}
   #navigation section{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
-  #navigation figcaption{padding:.35em 0}
-  #navigation figure{margin:0;background:#163a50;border:1px solid #35596b;border-radius:10px;text-align:center}
+  #water section{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+  #navigation figcaption,#water figcaption{padding:.35em 0}
+  #navigation figure,#water figure{margin:0;background:#163a50;border:1px solid #35596b;border-radius:10px;text-align:center}
 </style>
 <body>
 <h1>潮汐铸造 · 模型验收</h1>
@@ -24,6 +25,7 @@
 <script src="../web/commerce.js"></script>
 <script src="../web/voyages.js"></script>
 <script src="../web/dispatch.js"></script>
+<script src="../web/hydro.js"></script>
 <script src="../web/sim.js"></script>
 <script src="../web/models.js"></script>
 <script src="../web/islands.js"></script>
@@ -86,7 +88,8 @@ function icon(grid,obj,id,name){
 }
 const machines=section('设备')
 for(const [id,{name}] of Object.entries(FT.types)){
-  if(id!=='belt')icon(machines,Models.machine(id),id,name)
+  const ports={pump:[0,1],pipe:[0,2],steam:[2],crystal:[2]}[id]
+  if(id!=='belt')icon(machines,Models.machine(id,ports?{ports,online:true}:null),id,name)
 }
 const items=section('货物')
 for(const [id,{name}] of Object.entries(FT.items)){
@@ -111,6 +114,20 @@ for(const [obj,name] of [[Models.machine('compass'),FT.types.compass.name],
     const figure=document.createElement('figure'),caption=document.createElement('figcaption')
     caption.textContent=label
     figure.append(render(obj,view,256),caption)
+    grid.append(figure)
+  }
+}
+const water=document.createElement('div')
+water.id='water'
+document.body.append(water)
+for(const online of [true,false]){
+  const h=document.createElement('h2'),grid=document.createElement('section')
+  h.textContent='输水管 · '+(online?'有水':'断水')
+  water.append(h,grid)
+  for(const [name,ports] of [['封口',[0]],['直管',[0,2]],['弯管',[0,1]],['三通',[0,1,2]],['四通',[0,1,2,3]]]){
+    const figure=document.createElement('figure'),caption=document.createElement('figcaption')
+    caption.textContent=name
+    figure.append(render(Models.machine('pipe',{ports,online}),[7,20,10],212),caption)
     grid.append(figure)
   }
 }

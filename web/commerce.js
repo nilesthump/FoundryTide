@@ -21,7 +21,15 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     ['gear',16,12,17],['motor',17,8,11],['wire',18,16,22],['cell',19,7,11],
     ['chip',21,8,11],['core',22,16,23],['engine',23,8,11],['vessel',25,4,6]
   ]
-  const kinds=['稳健','加急','联合采购','远洋特供'], gains=[3,6,9,9]
+  const kinds=['稳健','加急','联合采购','远洋特供','盐业联采'], gains=[3,6,9,9,6]
+  // Index 4 remains stable when navigation is researched during a salt order.
+  const salterns=[
+    ['海水净化',2,72,{salt:16,glass:14}],
+    ['防腐涂层',3,84,{salt:29,plastic:16}],
+    ['耐蚀零件',4,68,{salt:38,ingot:16}],
+    ['储能盐浴',6,75,{salt:66,plastic:18,glass:12}]
+  ]
+  const saltTrade=s=>s.hydro.stage>=1&&s.tech.includes('hydro')
   // Increasing rate targets. The final customer needs both a faster compass
   // and more chips than the standard upstream lab can supply continuously.
   const charters=[
@@ -68,6 +76,10 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     [56,68,55,59,72,57,75,54,60,56,68,58]
   ]
   function request(stage,round,index,rule){
+    if(rule==='h1'){
+      const [name,region,duration,need]=salterns[round%salterns.length]
+      return {name,region,duration,need:{...need}}
+    }
     if(rule==='n1'){
       const [name,region,duration,need]=charters[round%charters.length]
       return {name,region,duration,need:{...need}}
@@ -81,9 +93,9 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     const {name,region,duration,need}=request(stage,round,index,rule)
     const kind=kinds[index],title=regions[region].name+' · '+name
     const value=lotKeys(need).reduce((sum,key)=>sum+items[key].value*need[key],0)
-    const deposit=Math.ceil([6,8,10,80][index]+value*[.25,.8,.45,.7][index])
+    const deposit=Math.ceil([6,8,10,80,65][index]+value*[.25,.8,.45,.7,.6][index])
     const seconds=policy==='grace'?Math.ceil(duration*1.4):duration
-    const bonus=ranks[rankOf(rep)][2],base=[14,30,55,180][index]+value*[.5,1.3,.85,1.5][index]
+    const bonus=ranks[rankOf(rep)][2],base=[14,30,55,180,125][index]+value*[.5,1.3,.85,1.5,1.4][index]
     const reward=Math.ceil(base*(100+bonus)*(policy==='premium'?135:100)/10000)
     return {id:[rule,stage,round,index,policy].join('-'),kind,title,region,need,seconds,
       deposit,reward,rep:gains[index],refund:policy==='insurance'?Math.floor(deposit*.8):0,policy}
@@ -94,6 +106,7 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
     check(typeof id==='string'&&id.length<=60)
     const [rule,stage,round,index,policy]=id.split('-')
     if(rule==='n1')check(+index===3&&+stage>=36&&navigation(s))
+    else if(rule==='h1')check(+index===4&&+stage>=12&&saltTrade(s))
     else check((rule==='g1'||rule==='g2')&&[0,1,2].includes(+index))
     check(numeric(+stage)&&+stage<=s.stage&&+round===c.won+c.lost-Number(previous))
     check(hasPolicy(c,policy))
@@ -125,8 +138,11 @@ function createGuild({items,regions,STEP,check,numeric,exactKeys}){
   function offers(s){
     const c=s.commerce
     if(c.active)return []
-    return kinds.slice(0,navigation(s)?4:3).map((_,index)=>{
-      const offer=terms(s.stage,c.won+c.lost,index,c.policy,c.rep,index===3?'n1':'g2')
+    const slots=[0,1,2]
+    if(navigation(s))slots.push(3)
+    if(saltTrade(s))slots.push(4)
+    return slots.map(index=>{
+      const offer=terms(s.stage,c.won+c.lost,index,c.policy,c.rep,index===4?'h1':index===3?'n1':'g2')
       return {...offer,...(s.coins>=offer.deposit?yes('签约'):no('押金还差 '+(offer.deposit-s.coins)))}
     })
   }

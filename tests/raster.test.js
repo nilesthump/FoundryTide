@@ -185,3 +185,44 @@ test('拖动时复用内部机身和深度。换向、缩放和厂房改造均�
   assert.ok(rebased,'rolling cache must rebase the shadow projection on long drags')
   step()
 })
+
+test('夜间水网指示灯保留本色，动态叶片、盐晶及断管重连的深度遮挡逐像素等于全量绘制',()=>{
+  const s=F.decode(JSON.stringify(global.FTSeed),0).state,{w,r,step}=fixture(s)
+  w.focus({x:118,z:13.5},1.74)
+  w.lightMode='night'
+  const bands=()=>{
+    let blue=0,amber=0
+    const out=r.ctx.output
+    for(let i=0;i<out.length;i+=4){
+      if(r.depth[i/4]===2)continue
+      assert.equal(out[i+3],255)
+      if(out[i]===69&&out[i+1]===255&&out[i+2]===248)blue++
+      if(out[i]===255&&out[i+1]===107&&out[i+2]===48)amber++
+    }
+    return {blue,amber}
+  }
+  step()
+  const wet=bands()
+  assert.ok(wet.blue>0&&wet.amber===0)
+  for(const {obj,m} of w.entries)if(F.water(s,m)){
+    for(const [i,c] of obj.children.entries())assert.equal(r.fixed.has(c),i!==obj.userData.moving)
+  }
+  step({dt:2.1})
+  assert.ok(F.remove(s,116,14).ok)
+  w.rebuild(s)
+  step()
+  assert.ok(bands().amber>0&&bands().blue<wet.blue)
+  const rotors=w.entries.filter(({m})=>F.water(s,m)&&!F.water(s,m).online)
+    .map(({obj})=>obj.children[obj.userData.moving])
+  const atRest=rotors.map(o=>o.matrix.clone())
+  assert.ok(atRest.length>=4)
+  step({dt:2.4})
+  assert.ok(rotors.every((o,i)=>o.matrix.equals(atRest[i])))
+  assert.ok(F.place(s,116,14,'pipe').ok)
+  w.rebuild(s)
+  w.turn()
+  step()
+  assert.equal(bands().amber,0)
+  w.lightMode='day'
+  step()
+})

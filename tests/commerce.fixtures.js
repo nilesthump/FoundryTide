@@ -18,6 +18,8 @@ const oldCount=o=>Object.fromEntries(oldKeys.map(k=>[k,o[k]||0]))
 function digest(v,s){
   s=JSON.parse(JSON.stringify(s))
   delete s.dispatch
+  delete s.hydro
+  delete s.totals.salt
   delete s.fleet
   delete s.totals.navigator
   if(v<3)delete s.commerce

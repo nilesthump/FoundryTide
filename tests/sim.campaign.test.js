@@ -11,11 +11,11 @@ const from=s=>F.decode(s,0).state
 test('矿物、岛屿与目录自洽，示范工程不可占用同一位置或重复预留航线',()=>{
   assert.equal(F.SIDE,128)
   assert.equal(F.regions.length,12)
-  assert.equal(F.tech.length,12)
+  assert.equal(F.tech.length,13)
   assert.equal(F.orders.length,36)
-  assert.equal(Object.keys(F.items).length,19)
-  assert.equal(Object.keys(F.types).length,22)
-  assert.equal(Object.keys(F.projects).length,18)
+  assert.equal(Object.keys(F.items).length,20)
+  assert.equal(Object.keys(F.types).length,26)
+  assert.equal(Object.keys(F.projects).length,19)
   assert.equal(F.deposits.length,169)
   const tiles=Object.values(F.projects).flatMap(p=>p.tiles)
   const pos=new Set(),freight=new Set(),deposits=new Set()
@@ -47,6 +47,7 @@ test('v1 迁移保留原厂与在途物料，首章完结后接续第七单',()=
     const blank=Object.fromEntries(keys.map(k=>[k,0]))
     for(const m of old.machines){delete m.channel;m.buffer={...blank,...m.buffer}}
     delete old.dispatch
+    delete old.hydro
     delete old.fleet
     delete old.commerce
     delete old.tech
@@ -58,7 +59,7 @@ test('v1 迁移保留原厂与在途物料，首章完结后接续第七单',()=
     const migrated=F.decode(saved,13000)
     F.advance(want,13)
     assert.deepEqual(migrated.state,want)
-    assert.equal(JSON.parse(save(s)).version,5)
+    assert.equal(JSON.parse(save(s)).version,6)
     const bad=JSON.parse(saved)
     bad.state.machines[0].buffer.plastic=20
     assert.throws(()=>from(JSON.stringify(bad)))
@@ -167,12 +168,12 @@ test('全部订单、生产线与研究使用正常命令达成，终局合约�
   assert.equal(s.stage,36)
   assert.ok(F.order(s).complete&&F.order(s).endless)
   assert.equal(F.order(s).number,37)
-  assert.equal(s.machines.length,972)
+  assert.equal(s.machines.length,986)
   assert.equal(s.totals.vessel,656)
   assert.equal(s.totals.navigator,1)
   const json=save(s)
   const start=performance.now(),r=F.decode(json,28800000)
-  t.diagnostic('972 台八小时离线恢复 '+(performance.now()-start).toFixed(1)+' ms，增产远洋船 '+r.totals.vessel+' 艘')
+  t.diagnostic('986 台八小时离线恢复 '+(performance.now()-start).toFixed(1)+' ms，增产远洋船 '+r.totals.vessel+' 艘')
   assert.equal(r.totals.vessel,2216)
   assert.equal(r.totals.navigator,3600)
   const short=F.decode(json,400000)

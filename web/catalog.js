@@ -7,7 +7,7 @@
     ['copper','精铜',9], ['glass','玻璃',9], ['plastic','聚合物',12],
     ['circuit','电路板',35], ['panel','光伏板',72], ['motor','电机',42],
     ['cell','电池',44], ['chip','芯片',86], ['engine','发动机',125], ['vessel','远洋船',420],
-    ['navigator','航海仪',230]
+    ['navigator','航海仪',230], ['salt','海盐晶',8]
   ]) items[key]={name,value}
   const types={
     sender:{name:'发运港',cost:100,watts:2,ticks:12,output:null,recipe:{},desc:'四面进货。指定频道后按顺序航运到同号接收港，每 3 秒发送一件。'},
@@ -30,6 +30,12 @@
     const needs=Object.entries(recipe).map(([id,n])=>n+' 份'+(names[id]||items[id].name)).join('、')
     types[id]={name,cost,watts,ticks,output,recipe,desc:'每 '+ticks/4+' 秒用'+needs+'生产 1 份'+items[output].name+'。'}
   }
+  Object.assign(types,{
+    pump:{name:'海水泵',cost:130,watts:0,ticks:0,output:null,recipe:{},desc:'独立驱动的浮式泵，四面供水。每级提供 6、10、14 流量。'},
+    pipe:{name:'输水管',cost:8,watts:0,ticks:0,output:null,recipe:{},desc:'四面与相邻水路自动连接。接头随铺拆变化，多台泵并联叠加供水。'},
+    steam:{name:'燃油电站',cost:230,watts:0,ticks:16,output:null,recipe:{oil:1},desc:'四面接水与原油。每级占用 3、4、5 流量，提供 48、72、96 kW，每 4、2.75、2 秒烧一份原油。'},
+    crystal:{name:'结晶塔',cost:170,watts:9,ticks:16,output:'salt',recipe:{},desc:'除出货面外三面通水。每级占用 2、3、4 流量，每 4、2.75、2 秒制一份海盐晶。'}
+  })
   // The introductory archipelago occupies its old coordinates exactly.
   const regions=[
     ['初潮港',11,11,'ore','主港的铁矿产业。先打通断带，再建立双线装配。'],
@@ -58,7 +64,8 @@
     ['litho','精密光刻',20,{circuit:20,glass:36},['board','silica'],['lab'],'精密加工船载控制芯片。'],
     ['propulsion','船舶动力',22,{motor:18,core:28},['drive'],['turbine'],'将电机与动力核心整合为主机。'],
     ['ocean','远洋制造',24,{engine:14,chip:18,cell:24},['propulsion','litho','storage'],['shipyard'],'集成三路供应链，解锁造船坞。'],
-    ['navigation','星图导航',36,{vessel:36,chip:90,circuit:96},['ocean'],['compass'],'将芯片和电路板装配成航海仪，解锁商会远洋特供。']
+    ['navigation','星图导航',36,{vessel:36,chip:90,circuit:96},['ocean'],['compass'],'将芯片和电路板装配成航海仪，解锁商会远洋特供。'],
+    ['hydro','海水热电',12,{plastic:12},['petro'],['pump','pipe','steam','crystal'],'用原油和海水发电，再将海水结晶出货。水务面板可参加联合试车。']
   ].map(([id,name,stage,need,requires,unlocks,desc])=>({id,name,stage,need,requires,unlocks,desc}))
 
   // Each project owns dedicated feeders. Branches are compiled into stable, editable
@@ -131,6 +138,12 @@
 
   // Preserve the positions and ordering of all pre-navigation deposits, too.
   plan('navigator')
+
+  projects.salt={name:'海水热电联产线',region:3,tiles:[
+    ['power',115,12],['pump',115,14],['pipe',116,14],['pipe',117,14],['pipe',118,14],
+    ['pipe',118,13],['crystal',118,12],['belt',119,12],['belt',120,12],['hub',121,12],
+    ['miner',115,15],['belt',116,15],['belt',117,15],['steam',118,15]
+  ].map(([type,x,z])=>({type,x,z,dir:0,channel:0}))}
 
   const chapters=['初潮试产','海床资源','跨海装配','精密工业','远洋交付','群岛联合']
   const orders=[

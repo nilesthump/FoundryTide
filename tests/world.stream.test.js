@@ -205,3 +205,81 @@ test('航船与灯塔重合时隐藏，越过地标后重新显示',()=>{
   draw(2)
   assert.ok(ship.visible)
 })
+
+test('全部十六种邻接组合、四向旋转和有水／断水下的管端只在通路抵达格边',()=>{
+  // A pressure ring and a flanged collar are two real, depth-tested surfaces.
+  // Raycast each collar from above rather than trusting the mask on the model.
+  const ray=new T.Raycaster()
+  for(const online of [false,true])for(let mask=0;mask<16;mask++)for(let dir=0;dir<4;dir++){
+    const ports=[0,1,2,3].filter(d=>mask&(1<<d))
+    const obj=Models.machine('pipe',{online,ports},dir)
+    const shared=Models.machine('pipe',{online,ports:ports.map(d=>(d+4-dir)%4)})
+    assert.ok(obj.children.every((o,k)=>o.geometry===shared.children[k].geometry))
+    obj.rotation.y=-dir*Math.PI/2
+    obj.updateMatrixWorld()
+    for(const [d,[dx,dz]] of F.D.entries()){
+      const shoot=r=>{
+        ray.set(new T.Vector3(dx*r,1,dz*r),new T.Vector3(0,-1,0))
+        return ray.intersectObject(obj,true)[0]
+      }
+      assert.equal(!!shoot(.499),ports.includes(d))
+      assert.equal(shoot(.501),undefined)
+      const signal=shoot(.418)
+      if(!ports.includes(d)){assert.equal(signal,undefined);continue}
+      assert.ok(signal.object.material.isMeshBasicMaterial&&signal.object.material.depthTest)
+      const pigment=new T.Color().fromBufferAttribute(signal.object.geometry.attributes.color,signal.face.a)
+      assert.equal(pigment.getHex(),online?0x45fff8:0xff6b30)
+    }
+  }
+})
+
+test('跨分区改造水网，结晶塔旋转时让出货口，供水管与货物桥各自相接',()=>{
+  const {w,s,place,entry,rebuild}=fixture()
+  const x=31,z=31
+  w.center(x,z)
+  place(x,z,'crystal')
+  for(const [d,[dx,dz]] of F.D.entries())place(x+dx,z+dz,d===3?'pump':'pipe',d)
+  const tower=F.get(s,x,z)
+  for(let dir=0;dir<4;dir++){
+    assert.ok(F.rotate(s,x,z,dir).ok)
+    rebuild()
+    const supply=F.water(s,tower)
+    assert.equal(supply.online,dir!==3)
+    const obj=entry(x,z).obj
+    for(const [d,[dx,dz]] of F.D.entries()){
+      const ray=new T.Raycaster(new T.Vector3(x+.49*dx,1,z+.49*dz),new T.Vector3(0,-1,0))
+      const hit=ray.intersectObject(obj,true)[0]
+      assert.equal(hit.point.y>.4,d!==dir)
+      const m=F.get(s,x+dx,z+dz)
+      assert.equal(F.water(s,m).ports.includes((d+2)%4),d!==dir)
+      // No phantom conveyor bridge at the base of a pipe or pump.
+      assert.equal(entry(m.x,m.z).obj.children.length,4)
+    }
+  }
+  const ring=()=>entry(x,z).obj.children[3].geometry
+  const dry=ring()
+  assert.ok(F.remove(s,x+1,z).ok)
+  place(x+1,z,'pump')
+  rebuild()
+  assert.notEqual(ring(),dry)
+  assert.ok(F.water(s,tower).online)
+  assert.ok(F.remove(s,x+1,z).ok)
+  place(x+1,z,'pipe')
+  rebuild()
+  assert.equal(ring(),dry)
+})
+
+test('管道预览只显示相邻通水面，旋转既有结晶塔会改变建议接头',()=>{
+  const {w,s,place,rebuild}=fixture()
+  place(20,20,'crystal',0)
+  rebuild()
+  const extent=()=>{
+    w.preview([{x:21,z:20,dir:0,type:'pipe'}])
+    return new T.Box3().setFromObject(w.plan,true).min.x
+  }
+  assert.ok(extent()>20.5)
+  assert.ok(F.rotate(s,20,20).ok)
+  rebuild()
+  assert.equal(extent(),20.5)
+  w.clearPlan()
+})

@@ -166,7 +166,7 @@ test('同一工厂相同开航相位比较四批单线、利润优先、均衡�
     const {curve,cash,...r}=trade(params)
     assert.deepEqual([r.trips,r.net,r.longNet],[trips,net,longNet],name)
     assert.equal(r.works,params.upgrade?1009:0)
-    assert.equal(r.sales,params.upgrade?356289:304769)
+    assert.equal(r.sales,(params.upgrade?356289:304769)+450*F.items.salt.value)
     assert.deepEqual([r.idle,r.short],params.line?[616,397]:[0,0])
     if(ref){
       assert.equal(time(curve.findIndex((n,i)=>n-ref.curve[i]>=r.capital+r.works)),recovery,name)

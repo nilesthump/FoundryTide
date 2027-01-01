@@ -1,7 +1,9 @@
 // Foundry Tide • headless single-player simulation. No timers, DOM or I/O.
 ;(function (root) {
   'use strict'
-  const VERSION = 5, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
+  const VERSION = 6, SIDE = 128, STEP = 250000, SCALE = 1e6, MAX_IDLE = 8 * 3600
+  const H=root.FTHydro||(typeof require==='function'&&require('./hydro.js'))
+  if(!H)throw new Error('请在 sim.js 之前加载 hydro.js')
   const catalog = root.FTCatalog || (typeof require==='function' && require('./catalog.js'))
   if(!catalog)throw new Error('请在 sim.js 之前加载 catalog.js')
   const {regions,tech,projects,chapters}=catalog
@@ -43,7 +45,7 @@
   const yes = message=>result(true,message)
   const levelCost = (type,level)=>Math.ceil(types[type].cost*level*.75)
   function upgradeCost(m) {
-    return !m || m.level>=3 || m.type==='hub' ? 0 : levelCost(m.type,m.level)
+    return !m || m.level>=3 || m.type==='hub'||m.type==='pipe' ? 0 : levelCost(m.type,m.level)
   }
   function refund(m) {
     let c=types[m.type].cost
@@ -96,11 +98,12 @@
   // Derived topology is never serialized. Editing invalidates exactly one factory's cache.
   const maps = new WeakMap()
   function outputs(m) {
-    if(m.type==='power'||m.type==='hub'||m.type==='sender') return []
+    if(H.fixed(m.type)||m.type==='power'||m.type==='hub'||m.type==='sender') return []
     if(m.type==='splitter') return [m.dir,(m.dir+1)%4,(m.dir+3)%4]
     return [m.dir]
   }
   function canEnter(m,d) {
+    if(H.utility(m.type))return m.type==='steam'
     if(m.type==='power'||m.type==='miner'||m.type==='receiver') return false
     if(m.type==='hub'||m.type==='sender') return true
     if(m.type==='splitter') return d===(m.dir+2)%4
@@ -142,7 +145,7 @@
       source.partner=r.receiver
       target.partner=r.sender
     }
-    cache={grid,used,stations,waiting:[],completed:[],active:list.filter(c=>c.cycle),spare:[]}
+    cache={grid,used,stations,waiting:[],completed:[],active:list.filter(c=>c.cycle&&c.m.type!=='steam'),spare:[],...H.compile(list,grid,D,SIDE)}
     maps.set(s,cache)
     return cache
   }
@@ -223,11 +226,13 @@
 
   const tides=['涨潮','满潮','退潮','低潮'], watts=[20,23,20,17]
   const phase=tick=>Math.floor(tick/80)%4
+  const water=(s,m)=>m&&get(s,m.x,m.z)===m?H.info(cellAt(s,m.x,m.z).water):null
+  const hydro=s=>H.view(s,topology(s))
   function power(s) {
-    const {used,stations}=topology(s)
-    const p=phase(s.tick), capacity=stations*watts[p]
+    const cache=topology(s),{used,stations}=cache
+    const p=phase(s.tick),thermal=cache.thermal,capacity=stations*watts[p]+thermal
     return {used,capacity,ratio:used?Math.min(1,capacity/used):1,tide:tides[p],
-      seconds:Math.ceil((80-s.tick%80)/4),min:stations*17,max:stations*23}
+      seconds:Math.ceil((80-s.tick%80)/4),min:stations*17+thermal,max:stations*23+thermal,thermal}
   }
   function hasBatch(c) {
     for(let k=0;k<c.keys.length;k++){
@@ -256,6 +261,9 @@
     if(!m||s.paused) return false
     const c=cellAt(s,m.x,m.z)
     if(!c||c.m!==m) return false
+    if(c.water&&!c.water.online)return false
+    if(m.type==='steam')return m.buffer.oil>0
+    if(H.fixed(m.type))return true
     if(m.type==='power') return true
     if(!power(s).ratio) return false
     if(m.type==='hub') return !!c.inputs.length
@@ -265,6 +273,7 @@
     if(!m) return 0
     const period=cycle(m)
     if(!period||!working(s,m)) return m.progress
+    if(m.type==='steam')return (m.age+s.micros/STEP)/period
     const fractional=(s.work/SCALE+s.micros/STEP*power(s).ratio)
     return Math.min(1,(m.age+fractional)/period)
   }
@@ -273,6 +282,12 @@
     if(s.paused) return '已暂停'
     const c=cellAt(s,m.x,m.z)
     if(!c||c.m!==m) return '空地'
+    if(c.water){
+      if(!c.water.online)return c.water.network.supply?'流量不足':'未接水泵'
+      if(m.type==='steam')return m.buffer.oil?'供电 '+H.kw(m)+' kW':'缺少原油'
+      if(m.type==='pump')return '供水 '+(2+4*m.level)
+      if(m.type==='pipe')return '管网畅通'
+    }
     if(m.type==='power') return '供电 '+(m.level*watts[phase(s.tick)])+' kW'
     if(!power(s).ratio) return '缺电停机'
     if(m.type==='hub') return c.inputs.length?'自动出货':'等待接入'
@@ -298,7 +313,7 @@
   // A transfer or recipe consumption wakes them. A topology edit or restore
   // rebuilds the whole queue, so this derived data never enters the save file.
   function wake(cache,c) {
-    if(c.cycle&&!c.queued) {
+    if(c.cycle&&!c.queued&&c.m.type!=='steam') {
       c.queued=true
       cache.active.push(c)
     }
@@ -319,7 +334,7 @@
         if(!m.item) continue
         if(m.age<c.cycle) m.progress=++m.age/c.cycle
       } else if(!m.item) {
-        if(!hasBatch(c)) continue
+        if(c.water&&!c.water.online||!hasBatch(c)) continue
         m.progress=++m.age/c.cycle
         if(m.age===c.cycle) {
           completed.push(c)
@@ -370,6 +385,7 @@
         if(item==='core'&&s.stage===5) s.recent.push(s.tick)
       } else {
         m.buffer[item]++
+        if(m.type==='steam'&&m.buffer.oil===1)H.ignite(cache,target)
       }
       wake(cache,target)
       if(target.candidate.belt) wakeUpstream(cache,target.candidate)
@@ -401,13 +417,14 @@
     const old=seen.get(key)
     if(!old) {
       if(seen.size>=Math.max(2,Math.min(64,Math.floor(100000/s.machines.length)))) seen.delete(seen.keys().next().value)
-      seen.set(key,{i,coins:s.coins,totals:{...s.totals}})
+      seen.set(key,{i,burned:s.hydro.burned,coins:s.coins,totals:{...s.totals}})
       return 0
     }
     const period=i-old.i
     const loops=Math.floor((steps-i)/period)
     if(!loops) return 0
     const skipped=period*loops
+    s.hydro.burned+=(s.hydro.burned-old.burned)*loops
     // The repeating production cycle is independent of the fleet. Reuse
     // only sales deltas, not the wallet or a previous market's decisions.
     if(history){
@@ -454,7 +471,7 @@
     const automatic=s.dispatch.active!==null||s.dispatch.rules.some(Boolean)
     const history=automatic&&seen?new Map():null
     for(let i=0;i<steps;i++) {
-      if(seen&&!watch&&i%320===0&&cache.active.length) {
+      if(seen&&!watch&&i%320===0&&cache.active.length&&(!s.hydro.active||s.hydro.active.finish)) {
         const skipped=skipCycles(s,seen,i,steps,history)
         if(skipped) {
           i+=skipped
@@ -462,13 +479,14 @@
           if(i>=steps) break
         }
       }
-      const capacity=cache.stations*watts[phase(s.tick)]
+      const capacity=cache.stations*watts[phase(s.tick)]+(cache.thermal?H.fire(s,cache,wakeUpstream):0)
       s.work+=cache.used>capacity?Math.floor(SCALE*capacity/cache.used):SCALE
       s.tick++
       if(s.work>=SCALE) {
         s.work-=SCALE
         if(cache.active.length) step(s,cache)
       }
+      if(s.hydro.active&&!s.hydro.active.finish)H.watch(s)
       if(s.stage===5) {
         let expired=0
         while(expired<s.recent.length&&s.recent[expired]<=s.tick-240) expired++
@@ -579,7 +597,7 @@
   }
   function create() {
     const s={machines:[],coins:1000,stage:0,totals:count(),tick:0,micros:0,work:0,paused:false,
-      base:0,recent:[],best:0,tech:[],commerce:guild.init(),fleet:Voyages.init(),dispatch:Dispatch.init()}
+      base:0,recent:[],best:0,tech:[],commerce:guild.init(),fleet:Voyages.init(),dispatch:Dispatch.init(),hydro:H.init()}
     for(const {x,z,type,dir} of initial) place(s,x,z,type,dir)
     advance(s,16)
     s.tick=0
@@ -605,7 +623,7 @@
       const other=channel&&slots.get(type+channel)
       if(other&&other!==m)conflicts.push({x:other.x,z:other.z})
       if(m) {
-        if(m.type!==type||m.dir!==dir||m.channel!==channel)conflicts.push({x,z})
+        if(m.type!==type||(!H.fixed(type)&&m.dir!==dir)||m.channel!==channel)conflicts.push({x,z})
       } else {
         details.cost+=types[type].cost
         details.count++
@@ -652,13 +670,15 @@
   const factoryKeys='machines coins stage totals tick micros work paused base recent best tech'.split(' ')
   const guildKeys=[...factoryKeys,'commerce']
   const fleetKeys=[...guildKeys,'fleet']
-  const currentKeys=[...fleetKeys,'dispatch']
+  const dispatchKeys=[...fleetKeys,'dispatch']
+  const currentKeys=[...dispatchKeys,'hydro']
   const Dispatch=root.Dispatch||(typeof require==='function'&&require('./dispatch.js'))
   if(!Dispatch)throw new Error('请在 sim.js 之前加载 dispatch.js')
   const Voyages=root.Voyages||(typeof require==='function'&&require('./voyages.js'))
   if(!Voyages)throw new Error('请在 sim.js 之前加载 voyages.js')
   const itemKeys=Object.keys(items)
-  const preNavigationItems=itemKeys.filter(id=>id!=='navigator')
+  const preHydroItems=itemKeys.filter(id=>id!=='salt')
+  const preNavigationItems=preHydroItems.filter(id=>id!=='navigator')
   const navigationVeins=new Set(projects.navigator.tiles.filter(t=>t.type==='miner').map(t=>t.x+t.z*SIDE))
   const createGuild=root.FTCommerce||(typeof require==='function'&&require('./commerce.js'))
   if(!createGuild)throw new Error('请在 sim.js 之前加载 commerce.js')
@@ -685,11 +705,15 @@
     return s
   }
   function unpack(s,v) {
-    const expected=v===2?factoryKeys:v===3?guildKeys:v===4?fleetKeys:currentKeys
+    const expected=v===2?factoryKeys:v===3?guildKeys:v===4?fleetKeys:v===5?dispatchKeys:currentKeys
     check(exactKeys(s,expected)&&Array.isArray(s.machines)&&s.machines.length<=SIDE*SIDE)
     if(v<4) {
       check(exactKeys(s.totals,preNavigationItems)&&Array.isArray(s.tech)&&!s.tech.includes('navigation'))
       s.totals.navigator=0
+    }
+    if(v<6){
+      check(exactKeys(s.totals,preHydroItems)&&Array.isArray(s.tech)&&!s.tech.includes('hydro'))
+      s.totals.salt=0
     }
     if(!Array.isArray(s.machines[0]))return s
     s.machines=s.machines.map(record=>{
@@ -716,6 +740,7 @@
     }
     const navigation=s.tech.includes('navigation')
     check(navigation||!s.totals.navigator)
+    H.validate(s,check,exactKeys,numeric)
     guild.validate(s)
     Voyages.validate(s,items)
     Dispatch.validate(s,items,check)
@@ -736,7 +761,8 @@
       }
       if(m.type==='miner')check(mineAt(m.x,m.z)&&(v>=4||!navigationVeins.has(key)))
       check(navigation||m.item!=='navigator')
-      check(inRange(m.level,m.type==='hub'?1:3,1)&&inRange(m.send,m.type==='splitter'?2:0)&&inRange(m.accept,3))
+      check(s.tech.includes('hydro')||m.item!=='salt')
+      check(inRange(m.level,m.type==='hub'||m.type==='pipe'?1:3,1)&&inRange(m.send,m.type==='splitter'?2:0)&&inRange(m.accept,3))
       const spec=types[m.type], duration=cycle(m)
       check(inRange(m.age,duration)&&m.progress===(duration?m.age/duration:0))
       check(m.item===null||own(items,m.item)&&(isBelt(m)||m.item===output(m)))
@@ -751,11 +777,12 @@
     check(typeof json==='string'&&json.length<16*1024*1024)
     let data
     try { data=JSON.parse(json) } catch { check(false) }
-    check(exactKeys(data,['version','at','state'])&&[1,2,3,4,VERSION].includes(data.version)&&numeric(data.at)&&numeric(nowMs))
+    check(exactKeys(data,['version','at','state'])&&[1,2,3,4,5,VERSION].includes(data.version)&&numeric(data.at)&&numeric(nowMs))
     const state=data.version===1?migrate(data.state):unpack(data.state,data.version)
     if(data.version<3)state.commerce=guild.init()
     if(data.version<4)state.fleet=Voyages.init()
     if(data.version<5)state.dispatch=Dispatch.init()
+    if(data.version<6)state.hydro=H.init()
     validate(state,data.version)
     const seconds=state.paused?0:Math.max(0,Math.min(MAX_IDLE,(nowMs-data.at)/1000))
     const before={...state.totals},wallet=state.coins,trips=state.dispatch.trips
@@ -764,7 +791,7 @@
     for(const id of Object.keys(items)) totals[id]=state.totals[id]-before[id]
     return {state,seconds,coins:state.coins-wallet,totals,sails:state.dispatch.trips-trips}
   }
-  const FT={VERSION,SIDE,MAX_IDLE,D,types,items,deposits,orders,create,get,ports,exitDir,canPlace,place,remove,
+  const FT={water,hydro,startHydro:H.start,claimHydro:H.claim,VERSION,SIDE,MAX_IDLE,D,types,items,deposits,orders,create,get,ports,exitDir,canPlace,place,remove,
     rotate,upgrade,upgradeCost,refund,demand,cycle,power,working,status,progress,advance,order,claim,encode,decode,
     regions,resource,output,tech,research,canResearch,required,unlocked,projects,quote,construct,routes,setChannel,chapters,trade,sign,abandon,policy}
   root.FT=FT

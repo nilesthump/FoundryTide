@@ -74,7 +74,7 @@ test('格式 4 合同与在途船迁移后仍需手动结算，未授权不得�
   ok(play(s,0,0))
   ok(F.sign(s,F.trade(s).offers[0].id))
   const old=JSON.parse(save(s))
-  old.version=4;delete old.state.dispatch
+  old.version=4;delete old.state.dispatch;delete old.state.hydro;delete old.state.totals.salt
   const raw=JSON.stringify(old)
   assert.deepEqual(F.decode(raw,0).state,s)
   const recovered=F.decode(raw,8*3600*1000)
@@ -201,7 +201,7 @@ test('大厂三船并发、远洋特供、非整拍余数与 8 小时分段回�
   assert.equal(x.state.dispatch.active,null)
   assert.ok(x.state.dispatch.visits.every(n=>n>0))
   assert.equal(x.state.dispatch.gross-x.state.dispatch.cost,x.state.fleet.profit-s.fleet.profit)
-  t.diagnostic('972 + 2 台，'+x.sails+' 次自动回款，航运净利 '+(x.state.dispatch.gross-x.state.dispatch.cost))
+  t.diagnostic('986 + 2 台，'+x.sails+' 次自动回款，航运净利 '+(x.state.dispatch.gross-x.state.dispatch.cost))
 })
 test('损坏的调度规则、航行、赛程和票据不能作为存档读回',()=>{
   const s=automatic()

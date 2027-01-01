@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 
 from playwright.sync_api import sync_playwright
 
@@ -30,7 +31,12 @@ PREVIOUS = {
         'Android.apk': '9af7e7ae669ef421c38fb5a5b671debe28622b10946767385a7080a058b03c1a',
         'Web.zip': '02fa1e566153227c071446a4b8f21e2ae6c15817c908bbf509e4ddd2121ab6ac',
     },
+    '2.3.0': {
+        'Android.apk': 'b5a2614470d58e8f63966906e22941bc74afa6f9066250533de4adfb7b98117d',
+        'Web.zip': 'c19a3a22e3feaa4dd1334a9d9760197d547160e949fb3a86aecd2ec4abb371a4',
+    },
 }
+SCHEMAS = {'1.0.0': 1, '2.0.0': 2, '2.1.0': 3, '2.2.0': 4, '2.3.0': 5}
 PRIMARY = 'foundrytide.v1'
 SANDBOX = 'foundrytide.empire.v2'
 
@@ -50,13 +56,15 @@ def extract(archive, root):
 
 def run(pw, before, after):
     mobile = before.suffix == '.apk'
-    old_format = {'1.0.0': 1, '2.0.0': 2, '2.1.0': 3, '2.2.0': 4}[before.name.split('-')[1]]
+    old_format = SCHEMAS[before.name.split('-')[1]]
     with TemporaryDirectory() as tmp:
         base = Path(tmp).resolve()
         root = base / 'app'
         saved = {}
         # Each pass starts a new browser process and keeps only its on-disk profile.
         for step, archive in enumerate((before, after, after)):
+            if root.exists():
+                shutil.rmtree(root)  # obsolete assets must not conceal missing new files
             extract(archive, root)
             ctx = pw.chromium.launch_persistent_context(
                 base / 'profile',
@@ -85,7 +93,7 @@ def run(pw, before, after):
                 return json.loads(page.evaluate('slot=>localStorage.getItem(slot)',slot))
 
             if step == 0:
-                if old_format == 4:
+                if old_format >= 4:
                     press('#fleet')
                     # Wait for actual ore deliveries. No direct save edits.
                     press('#embark')
@@ -100,31 +108,61 @@ def run(pw, before, after):
                 saved[PRIMARY] = read(PRIMARY)
                 assert saved[PRIMARY]['state']['paused']
                 assert len(saved[PRIMARY]['state']['machines']) == 20
-                if old_format == 4:
+                if old_format >= 4:
                     assert saved[PRIMARY]['state']['fleet']['spent'] == {'ore': 8}
                     assert len(saved[PRIMARY]['state']['fleet']['orders']) == 1
                 if old_format >= 2:
                     press('#slot')
+                    if old_format == 5:
+                        # Earn a seal, start a race and configure a real dispatch rule
+                        # in the old sandbox. Do not edit the save or seed the clock.
+                        press('#speed')
+                        press('#speed')
+                        press('#fleet')
+                        press('[data-destination="1"]')
+                        press('#embark')
+                        press('#sail')
+                        press('#unload')
+                        press('#control')
+                        press('[data-view="1"]')
+                        press('#race0')
+                        press('[data-view="0"]')
+                        press('[data-mode23="2"]')
+                        page.locator('#ctrlReserve').fill('5000')
+                        press('#ctrlApply')
+                        press('#close')
                     press('#pause')
                     saved[SANDBOX] = read(SANDBOX)
                     assert saved[SANDBOX]['state']['paused']
-                    assert len(saved[SANDBOX]['state']['machines']) == (972 if old_format == 4 else 854)
+                    assert len(saved[SANDBOX]['state']['machines']) == (972 if old_format >= 4 else 854)
+                    if old_format == 5:
+                        d = saved[SANDBOX]['state']['dispatch']
+                        assert d['active']['id'] == 0 and d['rules'][0]['strategy'] == 'target'
+                        assert d['rules'][0]['reserve'] == 5000
                     press('#slot')
             else:
                 for slot, old in saved.items():
                     if slot == SANDBOX:
                         press('#slot')
                     new = read(slot)
-                    assert old['version'] == old_format and new['version'] == 5
+                    assert old['version'] == old_format and new['version'] == 6
                     expected = page.evaluate('old=>FT.decode(JSON.stringify(old), old.at).state',old)
                     assert new['state'] == expected, f'{archive.name}: {slot} state differs'
+                    assert new['state']['hydro'] == {'stage': 0, 'burned': 0, 'active': None}
+                    assert new['state']['totals']['salt'] == 0 and 'hydro' not in new['state']['tech']
+                    assert all(new['state']['totals'][k] == v for k, v in old['state']['totals'].items())
                     for field in ('coins','paused','stage','tick','micros','work','recent'):
                         assert new['state'][field] == old['state'][field], field
+                    if old_format >= 2:
+                        for field in ('machines', 'tech'):
+                            assert new['state'][field] == old['state'][field], field
                     if old_format >= 3:
                         assert new['state']['commerce'] == old['state']['commerce']
-                    if old_format == 4:
+                    if old_format >= 4:
                         for k, v in old['state']['fleet'].items():
                             assert new['state']['fleet'][k] == v, k
+                    if old_format == 5:
+                        assert new['state']['dispatch'] == old['state']['dispatch']
                     if slot == SANDBOX:
                         press('#slot')
                 press('#menu')
@@ -147,9 +185,12 @@ def main():
     parser.add_argument('previous',type=Path,help='Old APKs and Web ZIPs, optionally organized in version folders')
     parser.add_argument('current',type=Path,help='Local directory verified by tests/release.py')
     args = parser.parse_args()
+    versions = [v.strip() for v in os.environ.get('FT_UPGRADE_VERSIONS', ','.join(SCHEMAS)).split(',')]
+    if not set(versions) <= PREVIOUS.keys() or len(versions) != len(set(versions)):
+        parser.error('FT_UPGRADE_VERSIONS must contain unique comma-separated versions from ' + ','.join(SCHEMAS))
     with sync_playwright() as pw:
-        for version, formats in PREVIOUS.items():
-            for suffix, digest in formats.items():
+        for version in versions:
+            for suffix, digest in PREVIOUS[version].items():
                 name = f'FoundryTide-{version}-{suffix}'
                 source = args.previous / name
                 if not source.is_file():

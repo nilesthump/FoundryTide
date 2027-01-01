@@ -42,12 +42,12 @@ def run(browser, w, h):
     assert save()==[0,19,0]
     click('#stats');click('#reportRefresh');click('#close')
     click('[data-group="2"]');click('[data-mode="shipyard"]')
-    assert p.locator('.card').count()==12
+    assert p.locator('.card').count()==13
     click('#close');click('[data-group="0"]')
     click('#projects');click('[data-job="vessel"]')
     assert p.locator('#construct').is_disabled()
     click('#close');click('#slot')
-    assert save(True)==[36,972,12]
+    assert save(True)==[36,986,13]
     click('#atlas')
     assert p.locator('[data-port]').count()==12
     assert '45 条航线' in p.locator('.summary').inner_text()
@@ -61,7 +61,7 @@ def run(browser, w, h):
     p.fill('#freq',n);click('#tune')
     assert '#'+n in p.locator('#channel').inner_text()
     click('#inspector .dismiss')
-    click('#book');assert p.locator('[data-facility]').count()==22
+    click('#book');assert p.locator('[data-facility]').count()==26
     click('[data-facility="shipyard"]');click('#cancel')
     click('#slot');assert save()==[0,19,0]
     click('#blueprints');click('#line')
@@ -78,9 +78,9 @@ def run(browser, w, h):
     assert p.locator('[data-paste]').count()==0
     click('#close')
     p.reload();p.wait_for_selector('#loading',state='hidden')
-    assert save()==[0,22,0] and save(True)==[36,972,12]
+    assert save()==[0,22,0] and save(True)==[36,986,13]
     assert not errors,errors
-    print('PASS',w,h,'2 saves, reports, research, projects, 12 ports, 45 channels, 22 facilities, path, clipboard, reload',flush=True)
+    print('PASS',w,h,'2 saves, reports, research, projects, 12 ports, 45 channels, 26 facilities, path, clipboard, reload',flush=True)
     ctx.close()
 
 with sync_playwright() as pw:

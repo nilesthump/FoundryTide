@@ -15,5 +15,6 @@ if [[ "${1:-}" == "--browser" ]]; then
   python3 tests/fleet.py
   python3 tests/mentor.py
   python3 tests/control.py
+  python3 tests/hydroui.py
   python3 tests/portal.py
 fi

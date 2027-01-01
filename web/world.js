@@ -8,6 +8,7 @@ function asset(key,draw) {
   if(!assets.has(key)) assets.set(key,Models.bake(draw))
   return assets.get(key).clone()
 }
+const noExit=t=>t==='hub'||t==='power'||t==='sender'||FTHydro.fixed(t)
 const dark=0x203649, steel=0x5d7887, gold=0xffb627, cream=0xfff3d4
 function belt(ins=[2],out=0) {
   const ports=[...new Set([out,...(ins.length?ins:[(out+2)%4])])]
@@ -238,10 +239,23 @@ class World {
   preview(tiles){
     this.clearPlan()
     if(!tiles?.length)return
+    const ahead=new Map(tiles.map(m=>[m.x+256*m.z,m]))
+    const wet=(t,d)=>t&&FTHydro.utility(t.type)&&(t.type!=='crystal'||t.dir!==d)
     this.plan=Models.bake(b=>{
-      for(const {x,z,dir} of tiles){
-        b.box(x,.082,z,.88,.045,.88,0x50dfc6)
-        if(dir!=null)b.box(x+D[dir][0]*.31,.12,z+D[dir][1]*.31,.18,.05,.18,gold)
+      for(const t of tiles){
+        const {x,z,dir,type}=t
+        const utility=FTHydro.utility(type)
+        b.box(x,.082,z,.88,.045,.88,utility?0x3192cb:0x50dfc6)
+        if(utility){
+          b.drum(x,.135,z,.14,.05,cream,8)
+          for(let d=0;d<4;d++){
+            const [dx,dz]=D[d],key=x+dx+256*(z+dz)
+            const neighbour=ahead.get(key)||FT.get(this.state,x+dx,z+dz)
+            if(wet(t,d)&&wet(neighbour,(d+2)%4))
+              b.box(x+dx*.25,.131,z+dz*.25,dx ? .5 : .11,.034,dz ? .5 : .11,0x6dfef5)
+          }
+        }
+        if(dir!=null&&!noExit(type))b.box(x+D[dir][0]*.31,.12,z+D[dir][1]*.31,.18,.05,.18,gold)
       }
     })
     this.scene.add(this.plan)
@@ -345,12 +359,13 @@ class World {
     for(const [k,obj] of this.tiles)if(!seen.has(k)){obj.geometry.dispose();this.tiles.delete(k)}
     this.entries=machines.map(m=>{
       const ports=FT.ports(s,m)
-      const obj=m.type==='belt'?belt(ports.inputs,m.dir):Models.machine(m.type)
+      const supply=FTHydro.utility(m.type)?FT.water(s,m):null
+      const obj=m.type==='belt'?belt(ports.inputs,m.dir):Models.machine(m.type,supply,m.dir)
       if(m.type!=='belt')obj.rotation.y=-Q*m.dir
       obj.position.set(m.x,0,m.z);obj.userData.cell={x:m.x,z:m.z}
       this.factory.add(obj)
       // Couplers meet at one edge. The upstream object owns each bridge.
-      if(!['hub','power','sender'].includes(m.type)){
+      if(!noExit(m.type)){
         const exits=m.type==='splitter'?[m.dir,(m.dir+1)%4,(m.dir+3)%4]:[m.dir]
         for(const d of exits){
           const linked=ports.outputs.includes(d)

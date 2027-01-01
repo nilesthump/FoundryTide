@@ -68,8 +68,10 @@ function snapshot(s,v,depth,parent,cycle){
     inputs.push({item,need,stock:m.buffer[item],routed:feed.has(item)})
   }
   if(port(m)&&!v.channelMate)warnings.push(m.channel?'频道 #'+m.channel+' 缺少'+(t==='sender'?'接收港':'发运港'):'未设置航线频道')
-  if(!v.up.length&&!['miner','power','receiver'].includes(t))warnings.push('未接入上游')
-  if(!v.down.length&&!['hub','power','sender'].includes(t))warnings.push('出口未连接')
+  if(!v.up.length&&!['miner','power','receiver','pump','pipe','crystal'].includes(t))warnings.push('未接入上游')
+  if(!v.down.length&&!['hub','power','sender','pump','pipe','steam'].includes(t))warnings.push('出口未连接')
+  const water=F.water(s,m)
+  if(water&&!water.online)warnings.push(water.supply?'水量不足 · 加泵或升级':'水路未接海水泵')
   const missing=inputs.filter(a=>!a.routed).map(a=>a.item)
   if(missing.length)warnings.push('无供料路线 · '+names(missing))
   if(inputs.length){

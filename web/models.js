@@ -859,13 +859,184 @@
     b.box(.108,.157,0,.085,.071,.139,gold,.005);
   }
 
+  // Seawater runs above the 0.19-high cargo seam. Port masks are local to
+  // each body, so all four rotations share the same cached fittings.
+  const cyan=0x0b96de, enamel=0x0a638f, ice=0xc4fbff;
+  function impeller(a,r,n,paint){
+    for(let k=0;k<n;k++)a.yaw(k*TAU/n,()=>{
+      a.box(.56*r,0,0,.75*r,.089*r,.284*r,k===0?gold:paint,.008,.38,.24);
+    });
+    a.drum(0,.016,0,.25*r,.08,steel,12);
+    a.drum(0,.062,0,.156*r,.02,rubber,6);
+  }
+  function pipe(b,light,a){
+    b.box(0,.064,0,.624,.128,.624,dark,.036);
+    b.box(0,.141,0,.569,.067,.569,metal,.025);
+    for(const x of signs)for(const z of signs)b.drum(x*.218,.185,z*.218,.035,.03,steel,6);
+    b.drum(0,.244,0,.18,.14,enamel,10,.136);
+    b.drum(0,.369,0,.126,.194,navy,10);
+    b.drum(0,.454,0,.15,.211,cyan,12);
+    // Sight glass with a two-colour paddle wheel.
+    b.drum(0,.557,0,.166,.052,steel,12);
+    b.drum(0,.591,0,.135,.022,black,12);
+    for(let i=0;i<4;i++)a.yaw(i*PI/2,()=>a.box(.066,0,0,.106,.022,.036,i%2?white:gold));
+    a.drum(0,.005,0,.033,.042,metal,8);
+  }
+  function pump(b,light,a){
+    base(b,'power');
+    b.drum(0,.29,0,.385,.207,dark,16,.339);
+    for(let k=0;k<4;k++)b.yaw(k*PI/2,()=>{
+      b.box(.345,.409,.345,.097,.329,.097,navy,.014);
+      b.box(.345,.545,.345,.112,.072,.112,enamel,.008);
+    });
+    b.drum(0,.446,0,.36,.239,enamel,16);
+    b.drum(0,.599,0,.371,.093,ivory,16,.337);
+    b.drum(0,.738,0,.261,.239,cyan,16);
+    for(let i=0;i<12;i++)b.yaw(i*TAU/12,()=>{
+      b.box(.264,.742,0,.039,.207,.043,enamel);
+    });
+    for(const s of signs){
+      b.pipe([s*.336,.546,-.077],[s*.336,.803,-.077],.057,steel,10);
+      b.pipe([s*.336,.803,-.077],[s*.247,.916,-.077],.057,ivory,10);
+      b.drum(s*.336,.754,-.077,.066,.051,vermilion,10);
+      b.box(0,.75,.279*s,.22,.151,.065,navy,.012);
+      for(let k=-1;k<=1;k++)b.box(.06*k,.75,.316*s,.027,.08,.018,ice,0,0,0,-.45);
+    }
+    b.drum(0,.911,0,.345,.141,cyan,18,.395);
+    b.drum(0,.984,0,.409,.06,ivory,18);
+    b.drum(0,1.018,0,.354,.021,navy,18);
+    b.ring(0,1.074,0,.369,.031,turquoise,18);
+    for(let i=0;i<6;i++)b.yaw(i*TAU/6,()=>{
+      b.box(.365,1.034,0,.077,.064,.071,dark,.009);
+      b.drum(.367,1.101,0,.027,.026,steel,6);
+    });
+    impeller(a,.326,6,ice);
+  }
+  function steam(b,light,a){
+    base(b,'hub');
+    b.box(0,.438,0,.773,.231,.773,red,.041);
+    b.box(0,.573,0,.831,.08,.816,dark,.02);
+    const x=-.112,z=-.103;
+    b.drum(x,.671,z,.312,.166,rubber,16,.345);
+    // Cooling tower throat, banded flare and forced-draft fan.
+    b.drum(x,.896,z,.346,.333,ivory,16,.246);
+    b.drum(x,1.101,z,.246,.084,vermilion,16,.236);
+    b.drum(x,1.206,z,.236,.128,ivory,16,.248);
+    b.drum(x,1.347,z,.248,.155,vermilion,16,.292);
+    b.drum(x,1.446,z,.292,.045,ivory,16,.314);
+    b.drum(x,1.497,z,.33,.061,dark,16);
+    b.drum(x,1.533,z,.273,.013,black,16);
+    b.ring(x,1.548,z,.298,.023,steel,16);
+    impeller(a,.251,7,metal);
+    for(const u of [.253,.354]){
+      b.pipe([u,.671,.15],[u,1.056,.15],.04,copper);
+      b.pipe([u,1.056,.15],[u,1.056,-.288],.04,copper);
+      b.pipe([u,1.056,-.288],[u,.611,-.288],.04,copper);
+      b.drum(u,.713,-.288,.053,.077,steel,8);
+    }
+    b.box(.296,.744,-.108,.216,.302,.421,vermilion,.021);
+    for(let i=-2;i<=2;i++)b.box(.407,.75,-.108+.065*i,.024,.18,.033,dark);
+    b.box(.045,.78,.292,.673,.366,.217,vermilion,.022);
+    b.box(-.085,.786,.406,.354,.249,.042,black,.015);
+    for(let j=0;j<5;j++)b.box(-.212+.064*j,.787,.437,.027,.176,.022,red,0,0,0,-.12);
+    b.box(.237,.823,.397,.213,.273,.071,navy,.012);
+    b.beam([.271,.932,.44],[.186,.811,.44],.045,.017,gold);
+    b.box(.234,.823,.44,.123,.043,.018,gold);
+    b.beam([.279,.835,.44],[.203,.711,.44],.045,.017,gold);
+  }
+  function crystals(b){
+    b.box(-.047,.16,-.041,.154,.164,.159,ice,.009,.13,.31,.27);
+    b.box(.071,.133,.043,.132,.142,.125,white,.009,-.18,-.26,-.29);
+    b.box(-.052,.119,.078,.104,.09,.099,aqua,.007,.07,.44,.07);
+    b.box(.059,.115,-.091,.077,.08,.08,0xbcb8ff,.008,.24,.11,.14);
+  }
+  function salt(b){
+    b.box(0,.037,0,.337,.074,.326,navy,.018);
+    b.box(0,.07,0,.339,.039,.327,cyan,.012);
+    crystals(b);
+  }
+  function crystal(b,light,a){
+    base(b,'receiver');
+    b.box(0,.445,0,.713,.251,.713,purple,.03);
+    b.drum(0,.605,0,.394,.112,violet,16,.424);
+    b.drum(0,.671,0,.435,.078,ivory,16);
+    b.drum(0,.711,0,.345,.052,enamel,16);
+    for(let j=0;j<4;j++)b.yaw(PI*.25+j*PI/2,()=>{
+      b.drum(.414,.91,0,.046,.803,steel,8);
+      for(const h of [.692,1.246])b.drum(.414,h,0,.066,.127,purple,8);
+      b.drum(.414,1.317,0,.058,.061,gold,8);
+      b.box(.342,1.243,0,.168,.067,.089,violet,.01);
+    });
+    b.drum(0,1.201,0,.283,.067,navy,12);
+    b.drum(0,1.255,0,.333,.063,ivory,12);
+    b.drum(0,1.335,0,.316,.112,violet,12,.198);
+    b.drum(0,1.406,0,.203,.047,purple,12);
+    b.drum(0,1.451,0,.147,.046,ice,10);
+    // A rotating sample basket below a stationary condenser.
+    a.drum(0,.761,0,.313,.046,turquoise,16);
+    a.ring(0,.792,0,.306,.021,gold);
+    a.local(translation(0,.669,0).multiply(identity().makeScale(1.53,1.65,1.53)),()=>crystals(a));
+    for(let j=0;j<3;j++)a.yaw(j*TAU/3,()=>a.box(.29,.833,0,.045,.129,.079,enamel,.009));
+  }
+
+  function waterFittings(group,kind,water,dir){
+    const line=kind==='pipe', outlet=kind==='crystal';
+    let mask=0;
+    for(const d of water?.ports||[])mask|=1<<((d+4-dir)%4);
+    if(outlet)mask&=14; // Keep the crystal cargo exit clear.
+    const online=!!water?.online;
+    const key='water:'+mask+':'+online+':'+(line?'line':outlet?'outlet':'plant');
+    if(!cache.has(key)){
+      const fitting=new T.Group(),b=new Batch(),light=new Batch();
+      const paint=online?cyan:metal,lit=online?0x45fff8:0xff6b30,y=.45;
+      const bend=[3,6,12,9].indexOf(mask);
+      if(line){
+        light.drum(0,.582,0,.155,.021,lit,12);
+        if(bend>=0){
+          // Quarter circle through the two connected half-edges. Rigid
+          // couplings meet the arc tangentially at its two endpoints.
+          const r=.304;
+          b.yaw(-bend*PI/2,()=>{
+            const arc=new T.TorusGeometry(r,.096,8,8,PI/2);
+            b.add(arc,translation(r,y,r).multiply(identity().makeRotationX(PI/2)).multiply(identity().makeRotationZ(PI)),paint);
+          });
+        }
+      }else{
+        for(let i=0;i<4;i++)light.yaw(-i*PI/2,()=>light.box(.348,.604,.351,.104,.086,.11,lit,.009));
+      }
+      for(let d=0;d<4;d++)b.yaw(-d*PI/2,()=>{
+        const joined=!!(mask&(1<<d));
+        if(!joined){
+          if(outlet&&d===0)return;
+          // Plug the unused process sockets and the far end of a stub.
+          if(line&&mask&&mask!==(1<<((d+2)%4)))return;
+          const x=line ? .175 : .398;
+          b.pipe([x-.065,y,0],[x,y,0],.098,enamel,10);
+          b.pipe([x,y,0],[x+.033,y,0],.111,steel,10);
+          b.pipe([x+.033,y,0],[x+.056,y,0],.072,dark,6);
+          return;
+        }
+        const start=line?(bend>=0 ? .301 : .068):.325;
+        b.pipe([start,y,0],[.5,y,0],.095,paint,12);
+        b.pipe([.448,y,0],[.487,y,0],.121,enamel,12);
+        if(line)b.pipe([.291,y,0],[.326,y,0],.107,ivory,12);
+        light.yaw(-d*PI/2,()=>light.pipe([.398,y,0],[.433,y,0],.103,lit,12));
+      });
+      fitting.add(b.mesh(false),light.mesh(true));
+      cache.set(key,fitting);
+    }
+    for(const part of cache.get(key).children)group.add(part.clone());
+  }
+
+
   // Each movable unit is in its own pivot space. One draw per rigid mesh.
-  const machines = {miner, furnace, press, coil, assembler, hub, power, splitter,
+  const machines = {pipe, pump, steam, crystal, miner, furnace, press, coil, assembler, hub, power, splitter,
     smelter, kiln, refinery, etcher, solar, motor:motorPlant, battery, lab, turbine, shipyard, compass,
     sender:(b,l,a)=>port(b,l,a,true), receiver:(b,l,a)=>port(b,l,a,false)};
-  const goods = {ore, ingot, gear, wire, core, copperOre, sand, oil, copper:copperBar,
+  const goods = {salt, ore, ingot, gear, wire, core, copperOre, sand, oil, copper:copperBar,
     glass, plastic, circuit, panel, motor:motorItem, cell, chip, engine, vessel, navigator:navigatorItem};
   const pivots = {
+    pipe:[0,.625,0], pump:[0,1.092,0], steam:[-.112,1.576,-.103],
     smelter:[0,1.136,0],kiln:[0,.81,0],refinery:[.131,.702,.398],
     solar:[0,1.042,0],motor:[0,.924,.298],turbine:[0,.977,.365],
     sender:[-.061,.935,0], receiver:[-.061,.935,0], compass:navPivot,
@@ -905,6 +1076,10 @@
     if (working) data.phase = (data.phase || 0) + elapsed;
     const t = data.phase || 0;
     switch(data.modelKind) {
+      case 'pipe': part.rotation.y = t*2.9; break;
+      case 'pump': part.rotation.y = -t*3.26; break;
+      case 'steam': part.rotation.y = t*3.07; break;
+      case 'crystal': part.rotation.y = -t*1.78; break;
       case 'smelter': part.rotation.y = -t*2.31; break;
       case 'kiln': part.rotation.x = t*1.42; break;
       case 'refinery': part.rotation.z = t*5.47; break;
@@ -941,7 +1116,11 @@
   }
 
   globalThis.Models = {
-    machine: type => create(machines,type),
+    machine(type,water,dir=0) {
+      const group=create(machines,type);
+      if(type==='pipe'||type==='pump'||type==='steam'||type==='crystal')waterFittings(group,type,water,dir);
+      return group;
+    },
     item: kind => create(goods,kind),
     bake(draw, lit=false) { const batch = new Batch(); draw(batch); return batch.mesh(lit); },
     animate, dispose

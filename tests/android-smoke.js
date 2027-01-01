@@ -16,8 +16,18 @@
       check(doc && doc.version === schema, 'wrong save format')
       return doc.state
     }
-    if (['sandbox', 'landscape', 'running', 'portrait'].includes(phase)) {
-      if (phase === 'sandbox') el('slot').click()
+    if (['sandbox', 'landscape', 'running', 'portrait', 'hydrorestore'].includes(phase)) {
+      const factory = () => JSON.parse(localStorage.getItem('foundrytide.empire.v2'))
+      if (phase === 'sandbox') {
+        el('slot').click()
+        el('hydro').click()
+        check(el('waterStart') && el('waterKw').textContent === '48', 'water console')
+        el('waterStart').click()
+        el('close').click()
+        check(factory().state.hydro.active, 'trial not started')
+        el('speed').click()
+        el('speed').click()
+      }
       if (phase === 'landscape') {
         if (innerWidth <= innerHeight || canvas.width <= canvas.height) return 'WAIT'
         window.ftLandscapeStart = performance.now()
@@ -26,14 +36,27 @@
         if (performance.now() - window.ftLandscapeStart < 20000) return 'WAIT'
         check(innerWidth > innerHeight && canvas.width > canvas.height, 'rotation lost')
         el('pause').click()
+        const before = factory().state
+        check(FT.hydro(before).ready, 'trial targets not reached')
+        el('hydro').click()
+        check(el('waterClaim'), 'missing trial receipt')
+        el('waterClaim').click()
+        el('close').click()
+        check(factory().state.coins === before.coins + 420 && !factory().state.hydro.active, 'trial reward')
       }
       if (phase === 'portrait' && (innerWidth >= innerHeight || canvas.width >= canvas.height)) return 'WAIT'
-      const doc = JSON.parse(localStorage.getItem('foundrytide.empire.v2'))
+      const doc = factory()
       const s = doc.state
-      check(doc.version === schema && s.machines.length === 972 && el('slot').textContent === '切换主线', 'sandbox')
-      check(s.paused === (phase === 'running' || phase === 'portrait'), 'wrong pause state')
+      check(doc.version === schema && s.machines.length === 986 && el('slot').textContent === '切换主线', 'sandbox')
+      check(s.paused === ['running', 'portrait', 'hydrorestore'].includes(phase), 'wrong pause state')
+      const h = FT.hydro(s)
+      const net = h.networks.find(n => n.pumps && n.plants && n.towers && !n.starved)
+      check(net && net.used === net.demand && net.supply === 6 && net.used === 5 && h.kw === 48, 'water network')
+      check(h.salt === s.totals.salt && h.burned === s.hydro.burned && s.tech.includes('hydro'), 'water ledger')
+      check(h.stage === (s.paused ? 1 : 0), 'wrong trial stage')
       return phase.toUpperCase() + '_OK ' + mode + ' state=' +
-        [s.tick, s.totals.navigator, s.coins, s.machines.length].join('/')
+        [s.tick, s.totals.navigator, s.coins, s.machines.length, h.salt, h.burned, h.kw,
+          net.supply, net.used, h.stage, s.micros].join('/')
     }
     if (phase === 'resume' || phase === 'settled') {
       if (phase === 'resume') {
@@ -76,6 +99,9 @@
     if (phase === 'back' && !el('veil').hidden) return 'WAIT'
     const s = saved()
     check(s.paused && s.machines.length === 20 && el('saveAlert').hidden, 'save missing')
+    check(s.dispatch.trips === 0 && s.dispatch.rules.every(r => !r), 'unexpected automatic dispatch')
+    if (schema === 6) check(s.hydro.stage === 0 && !s.hydro.active && s.hydro.burned === 0 &&
+      s.totals.salt === 0 && !FT.hydro(s).networks.length, 'unexpected water progress')
     check(s.machines.some(m => m.x === 12 && m.z === 9 && m.type === 'belt'), 'new belt missing')
     check(s.fleet.orders.length === 1 && s.fleet.orders[0].id === 0 &&
       s.fleet.spent.ore === 8 && s.fleet.orders[0].end > s.tick, 'voyage missing')
